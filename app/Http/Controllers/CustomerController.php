@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\OrderStatus;
 use App\Http\Requests\Customer\AdjustPointsRequest;
 use App\Http\Requests\Customer\CustomerRequest;
 use App\Models\Customer;
@@ -77,7 +78,7 @@ class CustomerController extends Controller
             'ledger' => $customer->loyaltyTransactions()->with(['invoice', 'user'])->latest('id')->limit(30)->get(),
             'favourites' => $customer->orders()
                 ->join('order_items', 'order_items.order_id', '=', 'orders.id')
-                ->where('orders.status', \App\Enums\OrderStatus::Completed)
+                ->where('orders.status', OrderStatus::Completed)
                 ->whereNull('order_items.cancelled_at')
                 ->selectRaw('order_items.item_name, SUM(order_items.quantity) as qty')
                 ->groupBy('order_items.item_name')

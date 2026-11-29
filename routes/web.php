@@ -7,10 +7,11 @@ use App\Http\Controllers\Inventory\IngredientController;
 use App\Http\Controllers\Inventory\RecipeController;
 use App\Http\Controllers\Inventory\StockMovementController;
 use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\InvoiceShareController;
 use App\Http\Controllers\KitchenController;
-use App\Http\Controllers\MyAttendanceController;
 use App\Http\Controllers\Menu\MenuCategoryController;
 use App\Http\Controllers\Menu\MenuItemController;
+use App\Http\Controllers\MyAttendanceController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProfileController;
@@ -28,6 +29,10 @@ Route::get('/', function () {
         ? redirect()->route('dashboard')
         : redirect()->route('login');
 });
+
+// Guest bill PDF from the WhatsApp message: signed + expiring link, no login.
+Route::get('/bill/{invoice}', [InvoiceShareController::class, 'sharedPdf'])
+    ->middleware(['signed', 'throttle:30,1'])->name('bill.shared-pdf');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -81,6 +86,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('{invoice}/print', 'print')->name('print');
         Route::get('{invoice}/pdf', 'pdf')->name('pdf');
     });
+    Route::get('invoices/{invoice}/whatsapp', [InvoiceShareController::class, 'whatsapp'])->name('invoices.whatsapp');
 
     // Payments (authorization via PaymentPolicy)
     Route::controller(PaymentController::class)->name('payments.')->group(function () {

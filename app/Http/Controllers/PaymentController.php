@@ -11,6 +11,7 @@ use App\Services\PaymentService;
 use App\Services\UpiService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
@@ -68,7 +69,7 @@ class PaymentController extends Controller
     }
 
     /** QR for a custom (partial) amount, fetched by the pay screen. */
-    public function upiQr(Request $request, Invoice $invoice): \Illuminate\Http\Response
+    public function upiQr(Request $request, Invoice $invoice): Response
     {
         Gate::authorize('create', [Payment::class, $invoice]);
 

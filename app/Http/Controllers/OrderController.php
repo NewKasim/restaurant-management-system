@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\KotStatus;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\TableStatus;
@@ -13,10 +14,9 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Reservation;
 use App\Models\RestaurantTable;
-use App\Services\ReservationService;
-use App\Enums\KotStatus;
 use App\Services\KitchenService;
 use App\Services\OrderService;
+use App\Services\ReservationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;

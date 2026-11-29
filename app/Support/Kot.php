@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\KotStatus;
 use App\Models\Order;
+use App\Models\OrderItem;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -14,7 +15,7 @@ use Illuminate\Support\Collection;
 class Kot
 {
     /**
-     * @param  Collection<int, \App\Models\OrderItem>  $items  non-cancelled items of this batch
+     * @param  Collection<int, OrderItem>  $items  non-cancelled items of this batch
      */
     public function __construct(
         public readonly Order $order,

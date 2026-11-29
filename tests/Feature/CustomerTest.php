@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\RestaurantTable;
 use App\Models\User;
+use App\Services\SettingService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -186,6 +187,6 @@ class CustomerTest extends TestCase
 
     protected function settingsPayload(): array
     {
-        return collect(app(\App\Services\SettingService::class)->all())->except(['logo_path'])->map(fn ($v) => $v ?? '')->all();
+        return collect(app(SettingService::class)->all())->except(['logo_path'])->map(fn ($v) => $v ?? '')->all();
     }
 }

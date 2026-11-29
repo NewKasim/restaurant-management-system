@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'service_charge_rate', 'service_charge_amount', 'taxable_amount',
     'cgst_rate', 'cgst_amount', 'sgst_rate', 'sgst_amount', 'round_off', 'grand_total',
     'created_by', 'voided_at', 'voided_by', 'void_reason', 'paid_amount', 'paid_at',
+    'whatsapp_shared_at', 'whatsapp_shared_to',
 ])]
 class Invoice extends Model
 {
@@ -46,6 +47,7 @@ class Invoice extends Model
             'voided_at' => 'datetime',
             'paid_amount' => 'decimal:2',
             'paid_at' => 'datetime',
+            'whatsapp_shared_at' => 'datetime',
         ];
     }
 

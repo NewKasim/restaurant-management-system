@@ -11,7 +11,6 @@ use App\Enums\TableStatus;
 use App\Models\Attendance;
 use App\Models\Invoice;
 use App\Models\Order;
-use App\Models\Payment;
 use App\Models\RestaurantTable;
 use App\Models\User;
 use App\Support\Kot;

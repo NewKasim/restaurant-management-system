@@ -3,14 +3,15 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\Role;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -43,7 +44,7 @@ class User extends Authenticatable
     {
         $role = $this->getRoleNames()->first();
 
-        return $role ? (\App\Enums\Role::tryFrom($role)?->label() ?? ucfirst($role)) : 'No role';
+        return $role ? (Role::tryFrom($role)?->label() ?? ucfirst($role)) : 'No role';
     }
 
     public function shift(): BelongsTo
@@ -62,8 +63,8 @@ class User extends Authenticatable
     }
 
     /** Primary role as enum (null when no role). */
-    public function primaryRole(): ?\App\Enums\Role
+    public function primaryRole(): ?Role
     {
-        return \App\Enums\Role::tryFrom((string) $this->getRoleNames()->first());
+        return Role::tryFrom((string) $this->getRoleNames()->first());
     }
 }

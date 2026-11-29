@@ -6,8 +6,8 @@ use App\Services\ReportService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Reports: Owner, Manager ("view reports"). Every report can be downloaded as CSV (?export=csv).

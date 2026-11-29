@@ -191,6 +191,24 @@
                     </div>
                 </section>
 
+                {{-- WhatsApp --}}
+                <section class="bg-white shadow-sm sm:rounded-lg p-4 sm:p-6">
+                    <h3 class="font-semibold text-gray-800 mb-1">{{ __('WhatsApp bill share') }}</h3>
+                    <p class="text-xs text-gray-500 mb-4">{{ __('Bills open in WhatsApp (wa.me) with the bill text ready. No API key needed.') }}</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <x-input-label for="whatsapp_country_code" :value="__('Country code')" />
+                            <x-text-input id="whatsapp_country_code" name="whatsapp_country_code" inputmode="numeric" maxlength="3" class="mt-1 block w-full" :value="old('whatsapp_country_code', $settings['whatsapp_country_code'])" required />
+                            <x-input-error :messages="$errors->get('whatsapp_country_code')" class="mt-1" />
+                        </div>
+                        <div>
+                            <x-input-label for="whatsapp_link_days" :value="__('PDF link valid for (days, 0 = no link)')" />
+                            <x-text-input id="whatsapp_link_days" name="whatsapp_link_days" type="number" min="0" max="90" class="mt-1 block w-full" :value="old('whatsapp_link_days', $settings['whatsapp_link_days'])" required />
+                            <x-input-error :messages="$errors->get('whatsapp_link_days')" class="mt-1" />
+                        </div>
+                    </div>
+                </section>
+
                 {{-- Kitchen & dashboard --}}
                 <section class="bg-white shadow-sm sm:rounded-lg p-4 sm:p-6">
                     <h3 class="font-semibold text-gray-800 mb-4">{{ __('Kitchen & dashboard') }}</h3>

@@ -15,7 +15,7 @@
             <a href="{{ route('customers.index') }}" class="text-sm text-gray-600">&larr; {{ __('All customers') }}</a>
             <x-flash />
 
-            <div class="grid gap-4 lg:grid-cols-3">
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 {{-- Profile --}}
                 <div class="bg-white shadow-sm rounded-lg p-4 space-y-2 text-sm">
                     <div class="text-lg"><a href="tel:{{ $customer->phone }}" class="text-indigo-700">📞 {{ $customer->phone }}</a></div>
@@ -69,7 +69,7 @@
                 </div>
             @endif
 
-            <div class="grid gap-4 lg:grid-cols-2">
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {{-- Order history --}}
                 <div>
                     <h3 class="font-semibold text-gray-800 mb-2">{{ __('Order history') }}</h3>

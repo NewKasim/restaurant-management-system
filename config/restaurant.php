@@ -37,5 +37,7 @@ return [
         'reservation_close_time' => '23:00',    // last arrival time
         'kitchen_delay_minutes' => '15',        // KOT older than this is flagged as delayed
         'dashboard_refresh_seconds' => '30',    // dashboard auto refresh (0 = off)
+        'whatsapp_country_code' => '91',        // added before 10 digit mobile numbers for wa.me
+        'whatsapp_link_days' => '7',            // bill PDF link in WhatsApp works this many days (0 = no link)
     ],
 ];

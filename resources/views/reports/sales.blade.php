@@ -33,7 +33,7 @@
                 </div>
             </div>
 
-            <div class="grid gap-4 lg:grid-cols-3">
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 <x-bar-chart class="lg:col-span-2" :title="__('Net sales by day')" :rows="$daily->map(fn ($d) => ['label' => $d['date']->format('d M'), 'net' => $d['net'], 'bills' => $d['bills']])" label="label" value="net" detail="bills" :detail-label="__('bills')" />
 
                 {{-- Bill breakup --}}
@@ -56,7 +56,7 @@
                 </div>
             </div>
 
-            <div class="grid gap-4 lg:grid-cols-3">
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 {{-- Order types --}}
                 <div class="bg-white shadow-sm rounded-lg p-4 text-sm">
                     <h3 class="font-semibold text-gray-800 mb-3">{{ __('Order type') }}</h3>

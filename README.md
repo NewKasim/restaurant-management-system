@@ -1,58 +1,71 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Restaurant Management System
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A complete, mobile friendly restaurant management system for **Indian restaurants, cafes and cloud kitchens**, built with Laravel.
 
-## About Laravel
+POS ordering → KOT to kitchen → GST bill → Cash / UPI QR / Card payment → bill on WhatsApp, with inventory, staff attendance, customer loyalty, table reservations, reports and a live dashboard.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Features
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+| Module | What it does |
+|---|---|
+| Auth & roles | Breeze login, 5 roles (Owner/Admin, Manager, Waiter, Kitchen, Cashier) with Spatie permissions |
+| Settings | Restaurant details, logo, GSTIN, FSSAI, GST %, service charge, UPI ID, loyalty, reservation, kitchen and WhatsApp settings (no hardcoded values) |
+| Menu | Categories, items with veg / non-veg / egg mark, price, image, availability |
+| Tables | Floor view by area, Free / Occupied / Reserved status |
+| Orders | Mobile POS for dine-in, takeaway and delivery, add items to running orders |
+| Kitchen (KOT) | Live kitchen board, KOT print, Pending → Preparing → Ready → Served |
+| Billing | GST tax invoice (CGST + SGST), discount, service charge, round off, split bill, 80mm print + PDF, FY-wise invoice numbers, void with reason |
+| Payments | Cash (change calculation), UPI QR, card, partial and mixed payments |
+| Inventory | Raw materials, stock ledger, recipes with auto deduction on KOT, low stock alert |
+| Staff | Staff accounts, shifts (incl. night), clock in/out, late / half day / overtime, monthly report |
+| Customers | Customer by mobile, visit history, loyalty points earn / redeem |
+| Reservations | Bookings with clash check, auto "Reserved" table, seat to order, no show |
+| Reports | Daily / monthly (FY) sales, top items, categories, payment-wise and GST summary, CSV export |
+| Dashboard | Live today's sale, active orders, occupied tables, kitchen status, role-wise |
+| WhatsApp | Share the bill on WhatsApp (wa.me) with a secure, expiring PDF link |
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Tech stack
 
-## Learning Laravel
+Laravel 13 · PHP 8.2+ · MySQL 8 / MariaDB 10.6+ · Blade + Tailwind CSS + Alpine.js · Laravel Breeze · Spatie Laravel Permission · DomPDF
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Quick start
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+git clone https://github.com/NewKasim/restaurant-management-system.git
+cd restaurant-management-system
+composer install
+cp .env.example .env          # set DB_* and APP_URL
+php artisan key:generate
+php artisan migrate --seed    # demo data incl. 45 days of sales
+php artisan storage:link
+npm install && npm run build
+php artisan serve             # http://127.0.0.1:8000
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Scheduler (reservation table status), add to cron in production:
 
-## Contributing
+```
+* * * * * cd /path/to/app && php artisan schedule:run >> /dev/null 2>&1
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Demo logins
 
-## Code of Conduct
+Password for all: `password`
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+| Role | Email |
+|---|---|
+| Owner / Admin | owner@restaurant.test |
+| Manager | manager@restaurant.test |
+| Waiter | waiter@restaurant.test |
+| Kitchen (Chef) | kitchen@restaurant.test |
+| Cashier | cashier@restaurant.test |
 
-## Security Vulnerabilities
+## Tests
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```bash
+php artisan test    # in-memory SQLite
+```
 
-## License
+## Documentation
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Full developer guide (setup, folder structure, database, permissions, every step with routes and test steps): [DEVELOPER_DOC.md](DEVELOPER_DOC.md)

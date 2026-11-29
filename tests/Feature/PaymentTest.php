@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\RestaurantTable;
 use App\Models\User;
+use App\Services\UpiService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -191,7 +192,7 @@ class PaymentTest extends TestCase
         $this->actingAs($this->user('cashier'))->get("/invoices/{$invoice->id}/upi-qr?amount=100")
             ->assertOk()->assertHeader('content-type', 'image/svg+xml');
 
-        $link = app(\App\Services\UpiService::class)->link(441, 'Bill X', 'INV/2627/0001');
+        $link = app(UpiService::class)->link(441, 'Bill X', 'INV/2627/0001');
         $this->assertStringStartsWith('upi://pay?pa=spicegarden%40okicici&pn=Spice%20Garden&am=441.00&cu=INR', $link);
         $this->assertStringContainsString('tr=INV26270001', $link);
 

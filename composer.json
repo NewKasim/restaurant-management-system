@@ -1,11 +1,13 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "newkasim/restaurant-management-system",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
+    "description": "Restaurant Management System for Indian restaurants: POS, KOT, GST billing, payments, inventory, staff, loyalty, reservations and reports.",
     "keywords": [
         "laravel",
-        "framework"
+        "restaurant",
+        "pos",
+        "gst"
     ],
     "license": "MIT",
     "require": {

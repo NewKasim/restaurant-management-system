@@ -9,7 +9,7 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
             @include('reports._header')
 
-            <div class="grid gap-4 lg:grid-cols-3">
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 {{-- Top 10 --}}
                 <div class="bg-white shadow-sm rounded-lg p-4 lg:col-span-2">
                     <div class="flex items-center justify-between mb-3">

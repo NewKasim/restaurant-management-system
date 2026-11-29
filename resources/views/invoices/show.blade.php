@@ -17,7 +17,13 @@
     </x-slot>
 
     <div class="py-6">
-        <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 space-y-3">
+            @can('share', $invoice)
+                <div class="bg-white shadow-sm rounded-lg p-3 flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-sm text-gray-700">📲 {{ __('Send this bill to the guest') }}</span>
+                    <x-whatsapp-share :invoice="$invoice" />
+                </div>
+            @endcan
             <div class="bg-white shadow-sm rounded-lg p-4 sm:p-8 overflow-x-auto">
                 @include('invoices._document')
             </div>

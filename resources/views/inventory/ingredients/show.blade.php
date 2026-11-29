@@ -13,7 +13,7 @@
             <a href="{{ route('inventory.ingredients.index') }}" class="text-sm text-gray-600">&larr; {{ __('All raw materials') }}</a>
             <x-flash />
 
-            <div class="grid gap-4 lg:grid-cols-3">
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 {{-- Stock card --}}
                 <div class="bg-white shadow-sm rounded-lg p-4 space-y-2">
                     <div class="flex items-center justify-between">

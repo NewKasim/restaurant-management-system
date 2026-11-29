@@ -4,10 +4,11 @@ namespace Database\Factories;
 
 use App\Enums\FoodType;
 use App\Models\MenuCategory;
+use App\Models\MenuItem;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends Factory<\App\Models\MenuItem>
+ * @extends Factory<MenuItem>
  */
 class MenuItemFactory extends Factory
 {

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\PaymentMethod;
 use App\Models\Invoice;
 use App\Models\MenuItem;
 use App\Models\Order;
@@ -85,7 +86,7 @@ class DashboardTest extends TestCase
         $this->assertSame(14.3, $data['sales']['change']);
         $this->assertSame(504.0, $data['sales']['collected']);
         $this->assertSame(1, $data['sales']['bills']);
-        $this->assertSame(504.0, $data['paymentSplit']->firstWhere('method', \App\Enums\PaymentMethod::Cash)['amount']);
+        $this->assertSame(504.0, $data['paymentSplit']->firstWhere('method', PaymentMethod::Cash)['amount']);
         $this->assertSame(1, $data['orders']['count']);
         $this->assertSame(1, $data['tables']['occupied']);
         $this->assertSame(1, $data['kitchen']['pending']);

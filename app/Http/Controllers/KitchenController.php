@@ -7,7 +7,9 @@ use App\Http\Requests\Kitchen\UpdateKotStatusRequest;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Services\KitchenService;
+use App\Support\Kot;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
@@ -55,7 +57,7 @@ class KitchenController extends Controller
     }
 
     /**
-     * @return array<string, \Illuminate\Support\Collection<int, \App\Support\Kot>>
+     * @return array<string, Collection<int, Kot>>
      */
     protected function columns(): array
     {

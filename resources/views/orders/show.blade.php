@@ -131,6 +131,7 @@
                                         </div>
                                     </div>
                                 </div>
+                                <x-whatsapp-share :invoice="$invoice" compact class="justify-end" />
                                 @can('create', [App\Models\Payment::class, $invoice])
                                     <a href="{{ route('payments.create', $invoice) }}" class="flex w-full justify-center items-center px-4 py-2.5 bg-green-600 rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-green-700">
                                         💰 {{ __('Pay') }} {{ setting('currency_symbol') }}{{ number_format($invoice->balance(), 2) }}

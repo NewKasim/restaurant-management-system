@@ -46,6 +46,16 @@ FILESYSTEM_DISK=public
 
 Tests: `php artisan test` (uses in-memory SQLite, see `phpunit.xml`).
 
+**Zaroori:** `APP_URL` sahi rakho (jaise `https://pos.myrestaurant.in`), kyunki WhatsApp me jaane wala bill PDF link isi se banta hai.
+
+### Production checklist
+- `.env`: `APP_ENV=production`, `APP_DEBUG=false`, sahi `APP_URL` (https), strong `DB_PASSWORD`.
+- `composer install --no-dev --optimize-autoloader`, `npm ci && npm run build`.
+- `php artisan migrate --force` (demo data ke liye `--seed` sirf pehli baar ya testing me; production me sirf `RolesAndPermissionsSeeder` + `SettingSeeder` chalao: `php artisan db:seed --class=RolesAndPermissionsSeeder` aur `--class=SettingSeeder`, phir Owner user banao).
+- `php artisan storage:link`, `php artisan config:cache route:cache view:cache`.
+- Cron: `* * * * * cd /path/to/app && php artisan schedule:run >> /dev/null 2>&1` (reservations table status).
+- Demo users (`*@restaurant.test`, password `password`) production me mat rakho ya password badlo.
+
 ## Folder structure
 ```
 app/
@@ -78,6 +88,7 @@ app/
   Services/ReservationService.php # bookings: clash check, table availability, auto "Reserved", seat
   Services/ReportService.php     # date presets, sales/monthly/items/categories/payments/GST/hourly reports
   Services/DashboardService.php  # live dashboard numbers, built per role
+  Services/WhatsAppService.php   # bill text, wa.me link, signed PDF link
   Support/helpers.php            # setting() global helper
   Http/Controllers/Admin/        # owner/admin controllers
   Http/Controllers/Auth/         # Breeze auth controllers
@@ -87,6 +98,7 @@ app/
   Http/Controllers/MyAttendanceController.php # own clock in/out + history
   Http/Controllers/ReportController.php # report pages + CSV export
   Http/Controllers/DashboardController.php # dashboard page + live partial (auto refresh)
+  Http/Controllers/InvoiceShareController.php # WhatsApp share + guest PDF (signed link)
   Http/Requests/                 # Form Requests (validation)
   Models/                        # Eloquent models
   Policies/                      # authorization policies
@@ -116,6 +128,7 @@ resources/views/
   reports/                       # sales, monthly, items, payments, GST reports (+ _header tabs/filters)
   dashboard.blade.php, dashboard/_live.blade.php # role-wise dashboard + auto refreshed blocks
   components/bar-chart.blade.php # CSS bar chart with hover tooltip (no JS library)
+  components/whatsapp-share.blade.php # phone + WhatsApp button (invoice, order screen)
 routes/console.php               # reservations:sync command + scheduler (every 5 min)
   components/order-pos.blade.php # Alpine POS (menu + cart)
 routes/web.php, routes/auth.php
@@ -134,7 +147,7 @@ tests/Feature/                   # feature tests
 | menu_items | Dishes: price, food_type (veg/non_veg/egg), is_available, image, soft deletes | belongsTo menu_categories |
 | restaurant_tables | Dining tables: number, capacity, area, status (free/occupied/reserved), is_active | hasMany orders, hasOne openOrder |
 | orders | Order header: number, type, status, table, customer name/phone + customer_id, subtotal | belongsTo customers (nullable), belongsTo restaurant_tables (nullable), belongsTo users (created_by), hasMany order_items |
-| invoices | GST tax invoice: FY-wise number, split no., seller snapshot, discount, loyalty points redeemed + loyalty discount, service charge, CGST/SGST, round off, paid_amount, status (unpaid/partial/paid/void) | belongsTo orders, customers (nullable), users (created_by, voided_by), hasMany invoice_items |
+| invoices | GST tax invoice: FY-wise number, split no., seller snapshot, discount, loyalty points redeemed + loyalty discount, service charge, CGST/SGST, round off, paid_amount, status (unpaid/partial/paid/void), whatsapp_shared_at / whatsapp_shared_to | belongsTo orders, customers (nullable), users (created_by, voided_by), hasMany invoice_items |
 | payments | Money received against a bill: method, amount, cash tendered/change, reference (UTR/card), void info | belongsTo invoices, users (received_by, voided_by) |
 | invoice_items | Invoice lines (name, qty — fractional for equal split, rate, amount) | belongsTo invoices, order_items (nullable) |
 | ingredients | Raw materials: name, unit, current_stock, min_stock (low level), cost_per_unit, supplier, is_active | hasMany stock_movements, belongsToMany menu_items |
@@ -197,7 +210,9 @@ Password for all demo users: **`password`**
 - ✅ Step 12: Table reservation
 - ✅ Step 13: Reports
 - ✅ Step 14: Dashboard
-- ⏳ Step 15: WhatsApp share + final testing + cleanup
+- ✅ Step 15: WhatsApp share + final testing + cleanup
+
+🎉 **Saare 15 steps complete.**
 
 ---
 
@@ -1054,3 +1069,66 @@ Password for all demo users: **`password`**
   - Test me login session `setUp()` se chal raha tha, isliye guest redirect test fail → `forgetGuards()` se logout.
   - Tailwind dynamic class (`lg:grid-cols-{$n}`) build me nahi aati → poore class names `match` se diye.
 - **Suggested commit:** `feat: step 14 - live dashboard (today's sale, active orders, occupied tables, kitchen, role-wise blocks, auto refresh)`
+
+### Step 15: WhatsApp bill share + final testing + cleanup
+- **Kya banaya:**
+  - **WhatsApp bill share (wa.me):** invoice screen pe "📲 Send this bill to the guest" box aur order screen pe har bill ke neeche chhota WhatsApp button. Mobile no. pehle se bhara hota hai (bill ka customer phone, warna pichhli baar jis number pe bheja). **WhatsApp** dabane pe naye tab me WhatsApp (app ya web) khulta hai, bill ka message ready hota hai, staff ko sirf **Send** dabana hai. WhatsApp Business API ya koi token nahi chahiye.
+  - **Message me kya jaata hai:** restaurant naam, "Hello <customer>", bill no., date/time, table, items (qty × naam = amount, 25 lines tak), subtotal, discount, points discount, service charge, CGST/SGST, round off, **Total**, Paid ✅ ya Due amount + UPI ID, **PDF download link** aur invoice footer. Formatting WhatsApp style (`*bold*`, `_italic_`).
+  - **Guest PDF link** (`/bill/{id}?expires=..&signature=..`): bina login ke khulta hai, Laravel **signed URL** se protected (number badalne ya signature chhedne pe 403), default 7 din me expire, rate limit 30/min. Void bill ka link 404.
+  - Number kaise bhi likho (`98765 43210`, `+91-9876543210`, `09876543210`) → `919876543210`. Khaali chhodo to WhatsApp khud poochta hai kisko bhejna hai. Galat number pe error.
+  - Kab aur kis number pe bheja, bill pe save hota hai ("Sent 29 Nov, 10:27 AM · 9876543210").
+  - Kaun bhej sakta hai: jo bill dekh sakta hai (Owner, Manager, Cashier, Waiter). Kitchen nahi. Void bill share nahi hota.
+  - **Settings → WhatsApp bill share:** country code (default 91), PDF link kitne din chale (0 = link band).
+  - **Final testing:**
+    - Poora test suite: **128 tests pass**.
+    - Browser smoke test (Playwright): **5 roles × 53 pages**, mobile (390px) pe. Koi 500 error nahi, koi JS error nahi, koi side scroll nahi. Jahan role allowed nahi wahan 403 (permission matrix ke hisaab se sahi).
+    - WhatsApp flow browser me: button → `wa.me/919876543210?text=...` → message me PDF link → bina login PDF khula (200, application/pdf).
+  - **Cleanup:**
+    - `./vendor/bin/pint` se poore code ka style ek jaisa (imports order, unused imports hataye).
+    - Laravel ke example tests hataye; ab `HomeRedirectTest` aur `AmountInWordsTest` (unit) hain.
+    - README.md Laravel default se badal ke project ka README.
+    - `composer.json` me project naam/description.
+    - Mobile overflow fix: customer profile (aur same pattern wale inventory/reports grids) pe `grid-cols-1`.
+    - Setup guide me production checklist aur `APP_URL` note.
+- **Commands chalaye:**
+  ```bash
+  php artisan make:migration add_whatsapp_share_to_invoices_table
+  php artisan migrate
+  php artisan make:controller InvoiceShareController
+  php artisan make:test WhatsAppShareTest
+  php artisan make:test AmountInWordsTest --unit
+  ./vendor/bin/pint
+  composer update --lock
+  npm run build
+  php artisan migrate:fresh --seed
+  php artisan test
+  ```
+- **Files bani/badli:**
+  - `database/migrations/2026_11_29_140000_add_whatsapp_share_to_invoices_table.php` (new), `app/Models/Invoice.php`
+  - `app/Services/WhatsAppService.php`, `app/Http/Controllers/InvoiceShareController.php`, `app/Http/Requests/Invoice/ShareInvoiceRequest.php` (new)
+  - `app/Policies/InvoicePolicy.php` (`share`)
+  - `resources/views/components/whatsapp-share.blade.php` (new), `invoices/show.blade.php`, `orders/show.blade.php`, `settings/edit.blade.php`
+  - `config/restaurant.php`, `app/Http/Requests/UpdateSettingsRequest.php`, `routes/web.php`
+  - `resources/views/customers/show.blade.php`, `inventory/ingredients/show.blade.php`, `reports/items.blade.php`, `reports/sales.blade.php` (mobile grid)
+  - `tests/Feature/WhatsAppShareTest.php`, `tests/Unit/AmountInWordsTest.php` (new), `tests/Feature/HomeRedirectTest.php` (renamed), example tests deleted
+  - `README.md`, `composer.json`, `composer.lock`, pint se ~20 files ka formatting
+- **Database:** `invoices.whatsapp_shared_at` (timestamp, nullable), `invoices.whatsapp_shared_to` (string 15, nullable). Settings keys: `whatsapp_country_code` (91), `whatsapp_link_days` (7).
+- **Routes:**
+  | Method | URL | Controller@method | Role |
+  |---|---|---|---|
+  | GET | `/invoices/{invoice}/whatsapp?phone=` | `InvoiceShareController@whatsapp` → redirect `https://wa.me/...` | Owner, Manager, Cashier, Waiter |
+  | GET | `/bill/{invoice}?expires=&signature=` | `InvoiceShareController@sharedPdf` | Public (signed link only) |
+- **Validation (short):** phone optional, spaces/+91/0 hata ke `^[6-9][0-9]{9}$`; `whatsapp_country_code` 1–3 digits; `whatsapp_link_days` 0–90.
+- **Kaise test kare:**
+  1. `php artisan migrate:fresh --seed`, `cashier@restaurant.test` login → **Invoices** → koi bill kholo.
+  2. "Send this bill to the guest" me apna number daalo → **WhatsApp** → WhatsApp me bill message dikhe → Send.
+  3. Message ka PDF link phone pe kholo (server phone se reachable hona chahiye, `APP_URL` sahi ho) → PDF bina login.
+  4. Link me signature ka ek character badlo → 403. Settings me "PDF link valid for" = 0 → message me link nahi.
+  5. Order screen (bill ke baad) pe bhi chhota WhatsApp button. Kitchen user → 403.
+  6. `php artisan test` → 128 tests pass.
+- **Problems aur fix:**
+  - Tampered link test: `/bill/999` pe route model binding pehle chalta hai (404), signature check baad me → test me signature badal ke 403 check kiya.
+  - Browser test me button naye tab (`target=_blank`) me khulta hai, isliye page ki jagah browser context ki request pakdi.
+  - Customer profile mobile pe 2px side scroll: grid item `min-width: auto` table ki width le leta tha → `grid-cols-1` (minmax(0, 1fr)).
+  - Sandbox me wa.me aur Google/Bunny fonts block the, isliye share URL server ke redirect header se verify kiya (app pe asar nahi).
+- **Suggested commit:** `feat: step 15 - WhatsApp bill share (wa.me + signed PDF link), final testing and cleanup`

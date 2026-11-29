@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use Tests\TestCase;
 
-class ExampleTest extends TestCase
+class HomeRedirectTest extends TestCase
 {
     public function test_home_redirects_guest_to_login(): void
     {

@@ -18,4 +18,10 @@ class InvoicePolicy
     {
         return $user->can('manage billing') || $user->can('manage orders');
     }
+
+    /** Send the bill to the guest on WhatsApp: anyone who can see it, not for void bills. */
+    public function share(User $user, Invoice $invoice): bool
+    {
+        return $this->view($user, $invoice) && ! $invoice->isVoid();
+    }
 }
