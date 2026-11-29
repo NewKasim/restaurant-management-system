@@ -77,6 +77,7 @@ app/
   Services/CustomerService.php   # customer by phone, loyalty earn / redeem / reverse / adjust
   Services/ReservationService.php # bookings: clash check, table availability, auto "Reserved", seat
   Services/ReportService.php     # date presets, sales/monthly/items/categories/payments/GST/hourly reports
+  Services/DashboardService.php  # live dashboard numbers, built per role
   Support/helpers.php            # setting() global helper
   Http/Controllers/Admin/        # owner/admin controllers
   Http/Controllers/Auth/         # Breeze auth controllers
@@ -85,6 +86,7 @@ app/
   Http/Controllers/Staff/        # staff accounts, shifts, attendance register + report
   Http/Controllers/MyAttendanceController.php # own clock in/out + history
   Http/Controllers/ReportController.php # report pages + CSV export
+  Http/Controllers/DashboardController.php # dashboard page + live partial (auto refresh)
   Http/Requests/                 # Form Requests (validation)
   Models/                        # Eloquent models
   Policies/                      # authorization policies
@@ -93,7 +95,7 @@ config/permission.php            # Spatie config
 config/restaurant.php            # default (fallback) restaurant settings
 database/migrations/             # schema
 database/seeders/                # roles, permissions, demo users
-database/seeders/DemoSalesSeeder.php # 45 days of demo sales (only on db:seed, skipped in tests)
+database/seeders/DemoSalesSeeder.php # 45 days of demo sales + today's bills + 3 running orders (only on db:seed, skipped in tests)
 resources/views/
   admin/                         # admin screens
   components/                    # Blade components (role-badge, ...)
@@ -112,6 +114,7 @@ resources/views/
   customers/                     # customer list, profile (history + points), form
   reservations/                  # day view of bookings, booking form (live table availability)
   reports/                       # sales, monthly, items, payments, GST reports (+ _header tabs/filters)
+  dashboard.blade.php, dashboard/_live.blade.php # role-wise dashboard + auto refreshed blocks
   components/bar-chart.blade.php # CSS bar chart with hover tooltip (no JS library)
 routes/console.php               # reservations:sync command + scheduler (every 5 min)
   components/order-pos.blade.php # Alpine POS (menu + cart)
@@ -193,7 +196,7 @@ Password for all demo users: **`password`**
 - ✅ Step 11: Customers + loyalty
 - ✅ Step 12: Table reservation
 - ✅ Step 13: Reports
-- ⏳ Step 14: Dashboard
+- ✅ Step 14: Dashboard
 - ⏳ Step 15: WhatsApp share + final testing + cleanup
 
 ---
@@ -986,3 +989,68 @@ Password for all demo users: **`password`**
   - Demo seeder ki dates 2024 me chali gayi: `Carbon::setTestNow()` ke baad `today()` bhi badal jaata hai → loop se pehle `$base = today()->toImmutable()` fix kiya.
   - Mobile pe chart (30 bars) aur "max ₹…" caption bahar nikal rahe the → flex items pe `min-w-0`, caption `flex-wrap`, labels row `overflow-hidden`; KPI numbers mobile pe `text-lg`.
 - **Suggested commit:** `feat: step 13 - reports (daily/monthly sales, top items, categories, payment & GST summary, CSV export)`
+
+### Step 14: Dashboard
+- **Kya banaya:**
+  - `/dashboard` ab **live dashboard** hai. Har role ko sirf wahi dikhta hai jiski permission hai (block `DashboardService` me hi skip hota hai, sirf view me chhupaya nahi).
+  - **Upar KPI tiles:**
+    - **Today's sale:** aaj ki net sale (incl. GST), aur kal isi time tak ki sale se ▲/▼ % (kal 0 ho to sirf kal ka amount, fake +100% nahi).
+    - **Collected today:** aaj mila paisa, bills count, average bill.
+    - **Active orders:** open + billed (payment baaki) orders, type wise 🍽/🥡/🛵 count.
+    - **Occupied tables:** occupied/total, occupancy bar, free / reserved, baithe guests.
+    - **Kitchen (KOT):** New / Cooking / Ready tickets, aur "⏱ X delayed" jab KOT setting se zyada purana ho.
+  - **Ready to serve** list. Jo khana ready hai, waiter wahi se **✓ Served** daba sakta hai.
+  - **Running orders** list: table/customer, order no., kitni der se, status, amount. "+ New order" aur "View all".
+  - **Collection by mode:** Cash / UPI / Card amount + count, aaj ka due, aur kitne bill payment ka wait kar rahe hain.
+  - **Staff on duty now:** abhi clocked-in staff / total (Owner, Manager).
+  - **Sale by hour (today)** bar chart aur **Top items today** (Owner, Manager).
+  - Pehle wale cards bhi hain: clock in/out, low stock alert, today's reservations. Role ke hisaab se quick buttons: New order, Tables, Kitchen board, Bills, Today's report.
+  - **Auto refresh:** live blocks har 30 sec (setting) `/dashboard/live` se dobara aate hain, page reload ke bina. Background tab me poll nahi hota, internet jaane pe purane numbers dikhte rehte hain.
+  - **Settings → Kitchen & dashboard:** "Flag KOT as delayed after (min)" (default 15, kitchen board pe bhi yahi use hota hai, pehle 15 hardcoded tha) aur "Dashboard auto refresh" (Off / 15s / 30s / 1m / 2m / 5m).
+  - **Kaun kya dekhta hai:**
+    | Block | Owner | Manager | Waiter | Kitchen | Cashier |
+    |---|---|---|---|---|---|
+    | Today's sale, collection by mode | ✅ | ✅ | | | ✅ |
+    | Active orders, tables, running orders | ✅ | ✅ | ✅ | | ✅ |
+    | Kitchen (KOT) counts | ✅ | ✅ | ✅ | ✅ | ✅ |
+    | Ready to serve (Served button) | ✅ | ✅ | ✅ | | ✅ |
+    | Hourly chart, top items | ✅ | ✅ | | | |
+    | Staff on duty | ✅ | ✅ | | | |
+  - **Demo data:** `DemoSalesSeeder` ab aaj ke 4 paid bills aur 3 running dine-in orders bhi banata hai (ek KOT Ready, ek Cooking, ek New), taaki fresh seed ke baad dashboard, kitchen aur floor khaali na dikhe.
+- **Commands chalaye:**
+  ```bash
+  php artisan make:controller DashboardController
+  php artisan make:test DashboardTest
+  php artisan migrate:fresh --seed
+  npm run build
+  php artisan test
+  ```
+- **Files bani/badli:**
+  - `app/Services/DashboardService.php`, `app/Http/Controllers/DashboardController.php` (new)
+  - `resources/views/dashboard.blade.php` (rewrite), `resources/views/dashboard/_live.blade.php` (new)
+  - `routes/web.php` (`Route::view` → controller, `dashboard.live`)
+  - `config/restaurant.php`, `app/Http/Requests/UpdateSettingsRequest.php`, `resources/views/settings/edit.blade.php` (2 new settings)
+  - `resources/views/kitchen/_ticket.blade.php` (delay setting se)
+  - `database/seeders/DemoSalesSeeder.php` (aaj ki sale + running orders, sale code alag method me)
+  - `tests/Feature/DashboardTest.php` (new)
+- **Database:** koi nayi table nahi. Settings keys: `kitchen_delay_minutes` (default 15), `dashboard_refresh_seconds` (default 30, 0 = off).
+- **Routes:**
+  | Method | URL | Controller@method | Role |
+  |---|---|---|---|
+  | GET | `/dashboard` | `DashboardController@index` | sab logged-in staff |
+  | GET | `/dashboard/live` | `DashboardController@live` (sirf blocks ka HTML) | sab logged-in staff |
+- **Validation (short):** `kitchen_delay_minutes` 1–120; `dashboard_refresh_seconds` sirf 0, 15, 30, 60, 120, 300.
+- **Kaise test kare:**
+  1. `php artisan migrate:fresh --seed`, phir `owner@restaurant.test` login → sab tiles, ready to serve (T1), 3 running orders, collection by mode, hourly chart, top items.
+  2. `waiter@restaurant.test` → orders, tables, kitchen, ready to serve dikhe, koi sale amount nahi. T1 pe **✓ Served** → card hat jaata hai.
+  3. `kitchen@restaurant.test` → sirf KOT counts + Kitchen board button. `cashier@restaurant.test` → sale + collection, top items/staff nahi.
+  4. Doosre tab me naya order banao → dashboard 30 sec me khud update ("Updated hh:mm:ss" badalta hai).
+  5. Settings → delay 45 min, refresh 1 min → save → dashboard pe "delayed" count badalta hai.
+  6. Mobile (390px) pe bina side scroll ke.
+  7. `php artisan test` → 119 tests pass.
+- **Problems aur fix:**
+  - Demo seeder me aaj ki sale ka time `now()` se liya to galat aaya, kyunki pichhle loop ne clock (`setTestNow`) peeche kar diya tha → shuru me hi `$realNow` save kiya.
+  - `RestaurantTable::pluck('total', 'status')` me status enum cast hota hai to key match nahi hoti → `toBase()` se raw string key.
+  - Test me login session `setUp()` se chal raha tha, isliye guest redirect test fail → `forgetGuards()` se logout.
+  - Tailwind dynamic class (`lg:grid-cols-{$n}`) build me nahi aati → poore class names `match` se diye.
+- **Suggested commit:** `feat: step 14 - live dashboard (today's sale, active orders, occupied tables, kitchen, role-wise blocks, auto refresh)`

@@ -11,7 +11,7 @@
             <div class="font-bold">{{ $kot->order->type->icon() }} {{ $kot->order->headline() }}</div>
             <div class="text-xs opacity-90">{{ $kot->order->order_number }} · KOT #{{ $kot->batch }}</div>
         </div>
-        <div @class(['text-right text-sm font-semibold', 'animate-pulse' => $age >= 15 && $status !== App\Enums\KotStatus::Ready])>
+        <div @class(['text-right text-sm font-semibold', 'animate-pulse' => $age >= (int) setting('kitchen_delay_minutes', 15) && $status !== App\Enums\KotStatus::Ready])>
             {{ $age }} {{ __('min') }}
             <div class="text-xs font-normal opacity-90">{{ $kot->createdAt()->format('h:i A') }}</div>
         </div>

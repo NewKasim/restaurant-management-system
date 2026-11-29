@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Inventory\IngredientController;
 use App\Http\Controllers\Inventory\RecipeController;
 use App\Http\Controllers\Inventory\StockMovementController;
@@ -29,7 +30,8 @@ Route::get('/', function () {
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::view('/dashboard', 'dashboard')->name('dashboard');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard/live', [DashboardController::class, 'live'])->name('dashboard.live');
 
     // Owner/Admin only
     Route::middleware('permission:manage users')->prefix('admin')->name('admin.')->group(function () {

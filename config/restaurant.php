@@ -35,5 +35,7 @@ return [
         'reservation_grace_minutes' => '20',    // after this, a not-arrived booking is shown as late
         'reservation_open_time' => '11:00',     // bookings accepted from (first slot)
         'reservation_close_time' => '23:00',    // last arrival time
+        'kitchen_delay_minutes' => '15',        // KOT older than this is flagged as delayed
+        'dashboard_refresh_seconds' => '30',    // dashboard auto refresh (0 = off)
     ],
 ];

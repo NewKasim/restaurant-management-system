@@ -191,6 +191,27 @@
                     </div>
                 </section>
 
+                {{-- Kitchen & dashboard --}}
+                <section class="bg-white shadow-sm sm:rounded-lg p-4 sm:p-6">
+                    <h3 class="font-semibold text-gray-800 mb-4">{{ __('Kitchen & dashboard') }}</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <x-input-label for="kitchen_delay_minutes" :value="__('Flag KOT as delayed after (min)')" />
+                            <x-text-input id="kitchen_delay_minutes" name="kitchen_delay_minutes" type="number" min="1" max="120" class="mt-1 block w-full" :value="old('kitchen_delay_minutes', $settings['kitchen_delay_minutes'])" required />
+                            <x-input-error :messages="$errors->get('kitchen_delay_minutes')" class="mt-1" />
+                        </div>
+                        <div>
+                            <x-input-label for="dashboard_refresh_seconds" :value="__('Dashboard auto refresh')" />
+                            <select id="dashboard_refresh_seconds" name="dashboard_refresh_seconds" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm">
+                                @foreach ([0 => __('Off'), 15 => '15 sec', 30 => '30 sec', 60 => '1 min', 120 => '2 min', 300 => '5 min'] as $sec => $text)
+                                    <option value="{{ $sec }}" @selected((int) old('dashboard_refresh_seconds', $settings['dashboard_refresh_seconds']) === $sec)>{{ $text }}</option>
+                                @endforeach
+                            </select>
+                            <x-input-error :messages="$errors->get('dashboard_refresh_seconds')" class="mt-1" />
+                        </div>
+                    </div>
+                </section>
+
                 <div class="flex justify-end">
                     <x-primary-button class="w-full sm:w-auto justify-center">{{ __('Save settings') }}</x-primary-button>
                 </div>

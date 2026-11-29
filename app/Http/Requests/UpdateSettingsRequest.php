@@ -61,6 +61,8 @@ class UpdateSettingsRequest extends FormRequest
             'reservation_grace_minutes' => ['sometimes', 'required', 'integer', 'min:0', 'max:120'],
             'reservation_open_time' => ['sometimes', 'required', 'date_format:H:i'],
             'reservation_close_time' => ['sometimes', 'required', 'date_format:H:i', 'after:reservation_open_time'],
+            'kitchen_delay_minutes' => ['sometimes', 'required', 'integer', 'min:1', 'max:120'],
+            'dashboard_refresh_seconds' => ['sometimes', 'required', 'integer', 'in:0,15,30,60,120,300'],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:1024'],
             'remove_logo' => ['nullable', 'boolean'],
         ];
