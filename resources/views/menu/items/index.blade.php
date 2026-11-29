@@ -78,6 +78,7 @@
                                 <div class="flex gap-2">
                                     @can('update', $item)
                                         <a href="{{ route('menu.items.edit', $item) }}" class="text-sm text-indigo-700">{{ __('Edit') }}</a>
+                                        <a href="{{ route('menu.items.recipe.edit', $item) }}" class="text-sm text-gray-600">{{ __('Recipe') }}</a>
                                     @endcan
                                     @can('delete', $item)
                                         <form method="POST" action="{{ route('menu.items.destroy', $item) }}" onsubmit="return confirm('Delete {{ addslashes($item->name) }}?')">

@@ -13,6 +13,8 @@ use Illuminate\Validation\ValidationException;
 
 class KitchenService
 {
+    public function __construct(protected InventoryService $inventory) {}
+
     /**
      * Running tickets (open orders only), oldest first.
      *
@@ -94,6 +96,11 @@ class KitchenService
             $item->{$column} = now();
         }
         $item->save();
+
+        // Cooking started: deduct raw material as per recipe (Step 9)
+        if ($to === KotStatus::Preparing) {
+            $this->inventory->consumeForOrderItem($item);
+        }
     }
 
     protected function ensureOpen(Order $order): void

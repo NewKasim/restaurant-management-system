@@ -5,6 +5,7 @@
 
     <div class="py-6 sm:py-12">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+            <x-low-stock-alert />
             <div class="bg-white shadow-sm sm:rounded-lg p-6">
                 <p class="text-lg text-gray-900">
                     {{ __('Welcome') }}, <span class="font-semibold">{{ auth()->user()->name }}</span>

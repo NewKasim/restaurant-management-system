@@ -89,7 +89,10 @@
                     </label>
                 </div>
 
-                <div class="flex justify-end gap-2">
+                <div class="flex justify-end items-center gap-2">
+                    @if ($item->exists)
+                        <a href="{{ route('menu.items.recipe.edit', $item) }}" class="me-auto text-sm text-indigo-700">🧾 {{ __('Recipe / raw materials') }}</a>
+                    @endif
                     <a href="{{ route('menu.items.index') }}" class="px-4 py-2 text-sm rounded-md border text-gray-700">{{ __('Cancel') }}</a>
                     <x-primary-button>{{ __('Save') }}</x-primary-button>
                 </div>

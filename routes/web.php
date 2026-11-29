@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Inventory\IngredientController;
+use App\Http\Controllers\Inventory\RecipeController;
+use App\Http\Controllers\Inventory\StockMovementController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\KitchenController;
 use App\Http\Controllers\Menu\MenuCategoryController;
@@ -38,6 +41,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('items', MenuItemController::class)->except('show');
         Route::patch('items/{item}/availability', [MenuItemController::class, 'toggleAvailability'])
             ->name('items.availability');
+        Route::get('items/{item}/recipe', [RecipeController::class, 'edit'])->name('items.recipe.edit');
+        Route::put('items/{item}/recipe', [RecipeController::class, 'update'])->name('items.recipe.update');
     });
 
     // Tables (authorization handled by RestaurantTablePolicy)
@@ -75,6 +80,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('invoices/{invoice}/upi-qr', 'upiQr')->name('upi-qr');
         Route::post('invoices/{invoice}/payments', 'store')->name('store');
         Route::post('payments/{payment}/void', 'void')->name('void');
+    });
+
+    // Inventory (authorization via IngredientPolicy)
+    Route::prefix('inventory')->name('inventory.')->group(function () {
+        Route::resource('ingredients', IngredientController::class);
+        Route::post('ingredients/{ingredient}/movements', [StockMovementController::class, 'store'])->name('movements.store');
+        Route::get('movements', [StockMovementController::class, 'index'])->name('movements.index');
     });
 
     // Kitchen / KOT (authorization via KitchenPolicy gates)

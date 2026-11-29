@@ -28,6 +28,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'void invoices',
         'manage payments',
         'manage inventory',
+        'configure inventory',
         'manage staff',
         'manage customers',
         'manage reservations',
@@ -46,7 +47,7 @@ class RolesAndPermissionsSeeder extends Seeder
             RoleEnum::Owner->value => self::PERMISSIONS,
             RoleEnum::Manager->value => [
                 'manage menu', 'manage tables', 'configure tables', 'manage orders', 'cancel orders', 'view kitchen',
-                'manage billing', 'void invoices', 'manage payments', 'manage inventory', 'manage staff',
+                'manage billing', 'void invoices', 'manage payments', 'manage inventory', 'configure inventory', 'manage staff',
                 'manage customers', 'manage reservations', 'view reports', 'view dashboard',
             ],
             RoleEnum::Waiter->value => [

@@ -58,6 +58,8 @@ app/
   Enums/InvoiceStatus.php        # unpaid / paid / void
   Enums/DiscountType.php         # percent / flat
   Enums/PaymentMethod.php        # cash / upi / card
+  Enums/StockUnit.php            # kg / g / l / ml / pcs / dozen / packet
+  Enums/StockMovementType.php    # purchase / usage / consumption / wastage / adjustment
   Services/SettingService.php    # cached restaurant settings
   Services/OrderService.php      # all order writes (transactions, totals, table status)
   Services/KitchenService.php    # KOT tickets + status flow
@@ -66,10 +68,12 @@ app/
   Support/AmountInWords.php      # Indian amount in words (Lakh/Crore)
   Services/PaymentService.php    # payments, partial/mixed, auto-complete order
   Services/UpiService.php        # UPI deep link + QR (SVG)
+  Services/InventoryService.php  # stock ledger, recipe auto-deduct, recipe sync
   Support/helpers.php            # setting() global helper
   Http/Controllers/Admin/        # owner/admin controllers
   Http/Controllers/Auth/         # Breeze auth controllers
   Http/Controllers/Menu/         # menu categories + items
+  Http/Controllers/Inventory/    # raw materials, stock ledger, recipes
   Http/Requests/                 # Form Requests (validation)
   Models/                        # Eloquent models
   Policies/                      # authorization policies
@@ -89,6 +93,8 @@ resources/views/
   kitchen/                       # kitchen board, ticket card, KOT print
   invoices/                      # billing screen, invoice view, 80mm print, PDF, register
   payments/                      # pay screen (cash/UPI QR/card), payments register
+  inventory/                     # stock list, raw material detail + stock entry, stock ledger
+  menu/items/recipe.blade.php    # recipe editor (raw material per portion)
   components/order-pos.blade.php # Alpine POS (menu + cart)
 routes/web.php, routes/auth.php
 tests/Feature/                   # feature tests
@@ -109,6 +115,9 @@ tests/Feature/                   # feature tests
 | invoices | GST tax invoice: FY-wise number, split no., seller snapshot, discount, service charge, CGST/SGST, round off, paid_amount, status (unpaid/partial/paid/void) | belongsTo orders, users (created_by, voided_by), hasMany invoice_items |
 | payments | Money received against a bill: method, amount, cash tendered/change, reference (UTR/card), void info | belongsTo invoices, users (received_by, voided_by) |
 | invoice_items | Invoice lines (name, qty — fractional for equal split, rate, amount) | belongsTo invoices, order_items (nullable) |
+| ingredients | Raw materials: name, unit, current_stock, min_stock (low level), cost_per_unit, supplier, is_active | hasMany stock_movements, belongsToMany menu_items |
+| stock_movements | Stock ledger: type, signed quantity, balance_after, unit_cost, notes | belongsTo ingredients, users (nullable), order_items (nullable, for auto consumption) |
+| menu_item_ingredient | Recipe: quantity of a raw material per ONE portion | pivot menu_items ↔ ingredients |
 | order_items | Order lines with name/price snapshot, qty, notes, kot_status + preparing_at/ready_at/served_at, batch (= KOT no.) | belongsTo orders, belongsTo menu_items |
 | password_reset_tokens, sessions, cache, jobs | Laravel framework tables | sessions.user_id → users |
 
@@ -138,6 +147,7 @@ Password for all demo users: **`password`**
 | void invoices | ✅ | ✅ | | | |
 | manage payments | ✅ | ✅ | | | ✅ |
 | manage inventory | ✅ | ✅ | | ✅ | |
+| configure inventory | ✅ | ✅ | | | |
 | manage staff | ✅ | ✅ | | | |
 | manage customers | ✅ | ✅ | ✅ | | ✅ |
 | manage reservations | ✅ | ✅ | ✅ | | |
@@ -153,7 +163,7 @@ Password for all demo users: **`password`**
 - ✅ Step 6: KOT / Kitchen screen
 - ✅ Step 7: Billing (GST invoice)
 - ✅ Step 8: Payments
-- ⏳ Step 9: Inventory
+- ✅ Step 9: Inventory
 - ⏳ Step 10: Staff (attendance, shifts)
 - ⏳ Step 11: Customers + loyalty
 - ⏳ Step 12: Table reservation
@@ -617,3 +627,73 @@ Password for all demo users: **`password`**
   - Split bills me order tabhi complete hota hai jab **har** bill paid ho. Iske liye test likha.
 - **Suggested commit:** `feat: step 8 - payments (cash with change, UPI QR, card), partial/mixed payments, auto-complete order`
 
+
+### Step 9: Inventory (raw material stock, recipes, low stock alert)
+- **Kya banaya:**
+  - **Raw materials** (`/inventory/ingredients`): naam, unit (kg/g/l/ml/pcs/dozen/packet), current stock, **low stock level**, cost per unit, supplier, active/inactive. List me search, "Low / out of stock" filter, status badge (**OK / Low / Out**) aur summary cards (active items, low, out, total stock value ₹).
+  - **Stock entry** (raw material detail page):
+    - **Purchase** (stock +, rate/unit dalo to cost per unit update hota hai). Owner, Manager.
+    - **Usage** (manual use, stock −). Owner, Manager, Kitchen.
+    - **Wastage** (spoiled/expired, reason zaroori). Owner, Manager, Kitchen.
+    - **Adjustment** (physical count likho, system difference khud nikalta hai; reason zaroori). Owner, Manager.
+    - Stock se zyada usage/wastage allow nahi hai.
+  - **Stock ledger** (`/inventory/movements`): har entry ka record (type, ±qty, balance after, notes, kisne kiya). Date range, type, raw material filter. Stock kabhi seedha edit nahi hota, sirf ledger entry se, isliye `current_stock` = sum of ledger.
+  - **Recipe** (Menu → item → **Recipe**): ek portion me kitna raw material lagta hai (e.g. Paneer Tikka = Paneer 0.2 kg + Curd 0.05 kg + Oil 0.02 l). Owner, Manager.
+  - **Auto deduction:** jab kitchen item ko **Preparing** karta hai, recipe × quantity stock se kat jaata hai ("Consumption" entry, order no. ke saath). Ek item sirf ek baar katta hai (ready/served pe dobara nahi). Stock kam ho to bhi kitchen nahi rukta, stock minus me jaake "Out" dikhata hai.
+  - **Low stock alert:** Dashboard aur Inventory page pe amber banner (kaunsa item kitna bacha + min level), aur nav me **Inventory** ke saath red count badge. Sirf Owner, Manager, Kitchen ko dikhta hai.
+  - Nayi permission **`configure inventory`** (Owner, Manager): raw material add/edit/delete, purchase, adjustment. Kitchen ke paas `manage inventory` hai (dekhna + usage/wastage).
+  - Raw material delete sirf tab jab uski koi stock history ya recipe na ho; warna inactive mark karo.
+  - Demo data: 22 Indian raw materials (Paneer, Chicken, Mutton, Atta, Maida, Basmati, Urad Dal, Oil, Butter, Cream, Milk, Curd, Onion, Tomato...) opening stock ke saath, aur 20 menu items ki recipes. Mutton aur Fresh Cream jaan-bujhkar low rakhe hain taaki alert dikhe.
+- **Commands chalaye:**
+  ```bash
+  php artisan make:migration create_inventory_tables
+  php artisan migrate
+  php artisan db:seed --class=RolesAndPermissionsSeeder
+  php artisan db:seed --class=InventorySeeder
+  npm run build
+  php artisan test
+  ```
+- **Files bani/badli:**
+  - `database/migrations/2026_11_29_100000_create_inventory_tables.php` (new)
+  - `app/Enums/StockUnit.php`, `app/Enums/StockMovementType.php` (new)
+  - `app/Models/Ingredient.php`, `app/Models/StockMovement.php` (new), `app/Models/MenuItem.php` (`ingredients()` recipe relation)
+  - `app/Services/InventoryService.php` (new), `app/Services/KitchenService.php` (Preparing pe stock deduct)
+  - `app/Policies/IngredientPolicy.php` (new)
+  - `app/Http/Requests/Inventory/IngredientRequest.php`, `StockMovementRequest.php`, `RecipeRequest.php` (new)
+  - `app/Http/Controllers/Inventory/IngredientController.php`, `StockMovementController.php`, `RecipeController.php` (new)
+  - `app/Providers/AppServiceProvider.php` (nav low stock count view composer)
+  - `resources/views/inventory/_tabs.blade.php`, `inventory/ingredients/{index,form,show}.blade.php`, `inventory/movements/{index,_table}.blade.php`, `menu/items/recipe.blade.php` (new)
+  - `resources/views/components/low-stock-alert.blade.php`, `components/stock-status-badge.blade.php` (new)
+  - `resources/views/layouts/navigation.blade.php`, `dashboard.blade.php`, `menu/items/index.blade.php`, `menu/items/form.blade.php`
+  - `database/seeders/InventorySeeder.php` (new), `DatabaseSeeder.php`, `RolesAndPermissionsSeeder.php`, `database/factories/IngredientFactory.php` (new)
+  - `routes/web.php`, `tests/Feature/InventoryTest.php` (new)
+- **Database:**
+  - `ingredients`: `name` (unique), `unit`, `current_stock` dec(12,3), `min_stock`, `cost_per_unit`, `supplier`, `is_active`.
+  - `stock_movements`: `ingredient_id` (cascade), `type`, `quantity` (signed: + in, − out), `balance_after`, `unit_cost`, `notes`, `order_item_id` (auto consumption, idempotency), `user_id` (null = system).
+  - `menu_item_ingredient`: `menu_item_id`, `ingredient_id`, `quantity` per portion, unique pair.
+  - Permission: `configure inventory`.
+- **Routes:**
+  | Method | URL | Controller@method | Role |
+  |---|---|---|---|
+  | GET | `/inventory/ingredients?search=&stock=low\|inactive` | `Inventory\IngredientController@index` | Owner, Manager, Kitchen |
+  | GET/POST | `/inventory/ingredients/create`, `/inventory/ingredients` | `@create`, `@store` | Owner, Manager |
+  | GET | `/inventory/ingredients/{ingredient}` | `@show` | Owner, Manager, Kitchen |
+  | GET/PUT | `/inventory/ingredients/{ingredient}/edit`, `/inventory/ingredients/{ingredient}` | `@edit`, `@update` | Owner, Manager |
+  | DELETE | `/inventory/ingredients/{ingredient}` | `@destroy` | Owner, Manager (no history/recipe) |
+  | POST | `/inventory/ingredients/{ingredient}/movements` | `Inventory\StockMovementController@store` | purchase/adjustment: Owner, Manager; usage/wastage: + Kitchen |
+  | GET | `/inventory/movements?from=&to=&type=&ingredient=` | `@index` | Owner, Manager, Kitchen |
+  | GET/PUT | `/menu/items/{item}/recipe` | `Inventory\RecipeController@edit`, `@update` | Owner, Manager (`manage menu`) |
+- **Validation (short):** name unique max 100; unit enum; min stock / cost ≥ 0; quantity > 0 (adjustment ≥ 0); usage/wastage ≤ current stock; wastage/adjustment reason required; recipe lines: ingredient exists + distinct, qty > 0.
+- **Kaise test kare:**
+  1. `manager@restaurant.test` → Dashboard pe **Low stock alert** (Fresh Cream 1 l, Mutton 2 kg). Nav me Inventory ke saath badge "2".
+  2. **Inventory** → Mutton → **Purchase** 5 kg @ ₹760 → stock 7 kg, badge OK, alert se hat jaata hai.
+  3. Paneer → **Adjustment** physical count 7.5, reason "count" → ledger me −0.5 kg.
+  4. Menu → Paneer Tikka → **Recipe** → lines dekho / badlo → Save.
+  5. Waiter se order: 2 × Paneer Butter Masala. `kitchen@restaurant.test` → Kitchen → **Start preparing** → Inventory → Paneer 0.4 kg kam, ledger me "Consumption · 2 × Paneer Butter Masala (order #..)". Ready/Served pe dobara nahi katta.
+  6. Kitchen user → Paneer → sirf Usage/Wastage options; "Add raw material" button nahi.
+  7. Waiter/Cashier → `/inventory/ingredients` pe 403.
+  8. `php artisan test` → 87 tests pass.
+- **Problems aur fix:**
+  - Kitchen tests fail hue: Laravel ne pivot table ka naam `ingredient_menu_item` (alphabetical) assume kiya, migration me `menu_item_ingredient` tha → dono relations me table name explicitly diya.
+  - Deleted (soft deleted) menu item ka bhi recipe consume ho, isliye `MenuItem::withTrashed()` use kiya.
+- **Suggested commit:** `feat: step 9 - inventory (raw material stock, ledger, recipes auto-deduct, low stock alert)`

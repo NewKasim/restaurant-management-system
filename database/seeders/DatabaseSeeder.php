@@ -14,6 +14,7 @@ class DatabaseSeeder extends Seeder
             SettingSeeder::class,
             MenuSeeder::class,
             TableSeeder::class,
+            InventorySeeder::class,
         ]);
     }
 }

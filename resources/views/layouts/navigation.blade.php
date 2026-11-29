@@ -36,6 +36,14 @@
                             {{ __('Kitchen') }}
                         </x-nav-link>
                     @endcan
+                    @can('viewAny', App\Models\Ingredient::class)
+                        <x-nav-link :href="route('inventory.ingredients.index')" :active="request()->routeIs('inventory.*')">
+                            {{ __('Inventory') }}
+                            @if ($lowStockCount ?? 0)
+                                <span class="ms-1 px-1.5 rounded-full bg-red-500 text-white text-xs" title="{{ __('Low stock') }}">{{ $lowStockCount }}</span>
+                            @endif
+                        </x-nav-link>
+                    @endcan
                     @can('viewAny', App\Models\RestaurantTable::class)
                         <x-nav-link :href="route('tables.index')" :active="request()->routeIs('tables.*')">
                             {{ __('Tables') }}
@@ -130,6 +138,14 @@
             @can('view-kitchen')
                 <x-responsive-nav-link :href="route('kitchen.index')" :active="request()->routeIs('kitchen.*')">
                     {{ __('Kitchen') }}
+                </x-responsive-nav-link>
+            @endcan
+            @can('viewAny', App\Models\Ingredient::class)
+                <x-responsive-nav-link :href="route('inventory.ingredients.index')" :active="request()->routeIs('inventory.*')">
+                    {{ __('Inventory') }}
+                    @if ($lowStockCount ?? 0)
+                        <span class="ms-1 px-1.5 rounded-full bg-red-500 text-white text-xs">{{ $lowStockCount }}</span>
+                    @endif
                 </x-responsive-nav-link>
             @endcan
             @can('viewAny', App\Models\RestaurantTable::class)
