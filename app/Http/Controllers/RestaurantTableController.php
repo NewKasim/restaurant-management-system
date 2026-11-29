@@ -24,6 +24,7 @@ class RestaurantTableController extends Controller
         $canConfigure = $request->user()->can('create', RestaurantTable::class);
 
         $tables = RestaurantTable::query()
+            ->with('openOrder')
             ->unless($canConfigure, fn ($q) => $q->active()) // waiters see only active tables
             ->filter($filters)
             ->ordered()
@@ -86,6 +87,10 @@ class RestaurantTableController extends Controller
 
     public function changeStatus(ChangeTableStatusRequest $request, RestaurantTable $table): RedirectResponse
     {
+        if ($table->openOrder()->exists()) {
+            return back()->with('error', "Table {$table->number} has a running order. Complete or cancel the order first.");
+        }
+
         $table->update(['status' => $request->validated('status')]);
 
         return back()->with('status', "Table {$table->number} is now {$table->status->value}.");

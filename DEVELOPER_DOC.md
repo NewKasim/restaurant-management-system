@@ -51,7 +51,10 @@ app/
   Enums/Role.php                 # role names + labels
   Enums/FoodType.php             # veg / non_veg / egg
   Enums/TableStatus.php          # free / occupied / reserved
+  Enums/OrderType.php            # dine_in / takeaway / delivery
+  Enums/OrderStatus.php          # open / completed / cancelled
   Services/SettingService.php    # cached restaurant settings
+  Services/OrderService.php      # all order writes (transactions, totals, table status)
   Support/helpers.php            # setting() global helper
   Http/Controllers/Admin/        # owner/admin controllers
   Http/Controllers/Auth/         # Breeze auth controllers
@@ -71,6 +74,8 @@ resources/views/
   settings/                      # restaurant settings screen
   menu/                          # menu categories + items screens
   tables/                        # floor view + table form
+  orders/                        # orders list, POS create, add items, order detail
+  components/order-pos.blade.php # Alpine POS (menu + cart)
 routes/web.php, routes/auth.php
 tests/Feature/                   # feature tests
 ```
@@ -85,7 +90,9 @@ tests/Feature/                   # feature tests
 | settings | Key/value restaurant settings (name, logo_path, gstin, gst_rate, ...) | standalone, read via `setting()` |
 | menu_categories | Menu sections (Starters, Breads...) with display order and show/hide | hasMany menu_items |
 | menu_items | Dishes: price, food_type (veg/non_veg/egg), is_available, image, soft deletes | belongsTo menu_categories |
-| restaurant_tables | Dining tables: number, capacity, area, status (free/occupied/reserved), is_active | (Step 5: orders.restaurant_table_id) |
+| restaurant_tables | Dining tables: number, capacity, area, status (free/occupied/reserved), is_active | hasMany orders, hasOne openOrder |
+| orders | Order header: number, type, status, table, customer, subtotal | belongsTo restaurant_tables (nullable), belongsTo users (created_by), hasMany order_items |
+| order_items | Order lines with name/price snapshot, qty, notes, kot_status, batch | belongsTo orders, belongsTo menu_items |
 | password_reset_tokens, sessions, cache, jobs | Laravel framework tables | sessions.user_id → users |
 
 ## Demo login credentials
@@ -108,6 +115,7 @@ Password for all demo users: **`password`**
 | manage tables | ✅ | ✅ | ✅ | | |
 | configure tables | ✅ | ✅ | | | |
 | manage orders | ✅ | ✅ | ✅ | | ✅ |
+| cancel orders | ✅ | ✅ | | | |
 | view kitchen | ✅ | ✅ | | ✅ | |
 | manage billing | ✅ | ✅ | | | ✅ |
 | manage payments | ✅ | ✅ | | | ✅ |
@@ -123,7 +131,7 @@ Password for all demo users: **`password`**
 - ✅ Step 2: Restaurant settings
 - ✅ Step 3: Menu
 - ✅ Step 4: Tables
-- ⏳ Step 5: Orders
+- ✅ Step 5: Orders
 - ⏳ Step 6: KOT / Kitchen screen
 - ⏳ Step 7: Billing (GST invoice)
 - ⏳ Step 8: Payments
@@ -349,4 +357,66 @@ Password for all demo users: **`password`**
   - Waiter delete kare to 403 ki jagah "redirect with error" aa raha tha (test se pakda) → `destroy()` me pehle `Gate::authorize('update')` (permission → 403), phir state check (occupied → friendly error). Yahi fix menu category delete me bhi lagaya.
   - Status dropdown page load pe flash hota tha → `[x-cloak]` CSS add kiya.
 - **Suggested commit:** `feat: step 4 - tables with floor view, status (free/occupied/reserved) and areas`
+
+### Step 5: Orders (dine-in, takeaway, delivery)
+- **Kya banaya:** POS jaisi **New Order** screen hai. Left side me menu hai (category chips, search, "Veg only" filter). Dish pe tap karo to cart me add hoti hai. Right side me cart hai: +/− quantity, har item pe note ("less spicy"), aur live subtotal. Order type choose karte hain:
+  - **Dine-in:** table (free/reserved tables) + guests. Order banate hi table **Occupied** ho jaati hai.
+  - **Takeaway:** customer name/phone optional.
+  - **Delivery:** name, 10 digit phone aur address zaroori.
+
+  **Order detail** page pe items KOT batch-wise dikhte hain (#1, #2… har "Add items" ek naya batch hai, jo Step 6 kitchen screen me kaam aayega). Jo item kitchen ne start nahi kiya (pending), wo ✕ se hata sakte hain. Owner/Manager reason ke saath poora order cancel kar sakte hain. Owner/Manager/Cashier order **Complete** karte hain, aur us waqt table free ho jaati hai. **Orders list** me filters hain (status, type, date, search by order no/name/phone); default view me running orders dikhte hain. **Floor view** pe free table pe "+ New order" link hai aur occupied table pe running order no. + amount. Jab tak table pe order chal raha hai, use manually "Free" nahi kar sakte. Price hamesha DB se aata hai, browser se nahi. Order number format `ORD-YYMMDD-0001` hai aur roz reset hota hai. Nayi permission `cancel orders` (Owner, Manager) add ki.
+- **Commands chalaye:**
+  ```bash
+  php artisan migrate
+  php artisan db:seed --class=RolesAndPermissionsSeeder   # cancel orders permission
+  npm run build
+  php artisan test
+  ```
+- **Files bani/badli:**
+  - `database/migrations/2026_11_29_060000_create_orders_table.php`, `2026_11_29_060100_create_order_items_table.php` (new)
+  - `app/Enums/OrderType.php`, `app/Enums/OrderStatus.php` (new)
+  - `app/Models/Order.php`, `app/Models/OrderItem.php` (new), `app/Models/RestaurantTable.php` (orders, openOrder)
+  - `app/Services/OrderService.php` (new)
+  - `app/Policies/OrderPolicy.php` (new)
+  - `app/Http/Requests/Order/OrderItemRules.php`, `StoreOrderRequest.php`, `AddOrderItemsRequest.php`, `CancelOrderRequest.php` (new)
+  - `app/Http/Controllers/OrderController.php` (new), `RestaurantTableController.php` (openOrder, free-guard)
+  - `resources/views/components/order-pos.blade.php` (new)
+  - `resources/views/orders/index.blade.php`, `create.blade.php`, `add-items.blade.php`, `show.blade.php` (new)
+  - `resources/views/tables/index.blade.php` (order links), `layouts/navigation.blade.php` (Orders link), `layouts/app.blade.php` (`@stack('scripts')`)
+  - `database/seeders/RolesAndPermissionsSeeder.php`
+  - `routes/web.php`
+  - `tests/Feature/OrderTest.php` (new)
+- **Database:**
+  - `orders`: `order_number` (unique), `type` (dine_in/takeaway/delivery), `status` (open/completed/cancelled), `restaurant_table_id` (nullable FK, null on delete), `created_by` (FK users), `guests`, `customer_name`, `customer_phone`, `delivery_address`, `notes`, `subtotal` (tax se pehle, sirf active items), `completed_at`, `cancelled_at`, `cancel_reason`. Indexes: (`status`, `type`), `created_at`.
+  - `order_items`: `order_id` (FK cascade), `menu_item_id` (FK), `item_name` / `food_type` / `unit_price` (snapshot, taaki baad me menu badle to purana order na badle), `quantity`, `line_total`, `notes`, `kot_status` (default pending, Step 6), `batch` (KOT round), `cancelled_at`.
+  - `type`/`status` ko enum ki jagah string rakha, taaki aage (billing) naye status add karne me migration na lage. Values PHP enums se validate hoti hain.
+- **Routes:**
+  | Method | URL | Controller@method | Role |
+  |---|---|---|---|
+  | GET | `/orders` | `OrderController@index` | Owner, Manager, Waiter, Cashier |
+  | GET | `/orders/create?type=&table=` | `@create` | Owner, Manager, Waiter, Cashier |
+  | POST | `/orders` | `@store` | Owner, Manager, Waiter, Cashier |
+  | GET | `/orders/{order}` | `@show` | Owner, Manager, Waiter, Cashier |
+  | GET | `/orders/{order}/add-items` | `@addItemsForm` | same (open order only) |
+  | POST | `/orders/{order}/items` | `@addItems` | same (open order only) |
+  | PATCH | `/orders/{order}/items/{item}/cancel` | `@cancelItem` | same (pending item only) |
+  | POST | `/orders/{order}/cancel` | `@cancel` | Owner, Manager (`cancel orders`) |
+  | POST | `/orders/{order}/complete` | `@complete` | Owner, Manager, Cashier (`manage billing`) |
+- **Validation (short):** type required; table required for dine-in (active table); delivery: name, phone (`^[6-9]\d{9}$`), address required; items 1–50 lines, distinct menu items, qty 1–99, note max 150; unavailable/deleted dish reject; occupied table pe doosra order reject; cancel reason 3–255.
+- **Kaise test kare:**
+  1. `waiter@restaurant.test` → **Tables** → T4 pe "+ New order" → Dine-in + T4 already selected.
+  2. Paneer Tikka 2 baar tap, Butter Naan, search "lassi" → Sweet Lassi → **Place order** → order page, total ₹610, T4 red ho jayegi.
+  3. **+ Add items** → kuch aur add karo → "KOT #2" batch dikhega. Kisi item ka ✕ dabao → total kam hoga.
+  4. **Orders** menu → running orders; filter Type = Takeaway, search, date try karo.
+  5. `cashier@restaurant.test` → New order → Delivery → bina naam/phone/address Place order → errors (cart bacha rahega) → details bharke place karo.
+  6. Cashier se dine-in order pe **Complete order** → table free. `manager@restaurant.test` → kisi order pe **Cancel order** + reason.
+  7. `kitchen@restaurant.test` → `/orders` pe 403.
+  8. `php artisan test` → 56 tests pass.
+- **Problems aur fix:**
+  - `Order` model me relation ka naam `table()` rakha tha, jo Eloquent ke protected `$table` property (table name) se takra gaya. Model ke andar `$this->table` "orders" string deta tha, isliye list me "Table -" dikh raha tha (test se pakda) → relation ka naam `restaurantTable()` kiya.
+  - Validation fail hone par cart khali ho jaata → POS component `old('items')` se cart wapas bharta hai.
+  - Mobile pe order type/table menu ke neeche chhup jaata tha → mobile pe cart panel upar (`order-first`) aur neeche sticky "View cart · ₹" bar.
+  - Waiter table ko manually "Free" kar deta to running order atak jaata → order chalu ho to free karna block kiya.
+  - Order complete karna billing ka kaam hai → `manage billing` (Owner, Manager, Cashier) tak limited kiya.
+- **Suggested commit:** `feat: step 5 - orders (dine-in, takeaway, delivery) with POS screen and table sync`
 

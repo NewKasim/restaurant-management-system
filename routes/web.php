@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Menu\MenuCategoryController;
 use App\Http\Controllers\Menu\MenuItemController;
+use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RestaurantTableController;
 use App\Http\Controllers\SettingController;
@@ -39,6 +40,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Tables (authorization handled by RestaurantTablePolicy)
     Route::resource('tables', RestaurantTableController::class)->except('show');
     Route::patch('tables/{table}/status', [RestaurantTableController::class, 'changeStatus'])->name('tables.status');
+
+    // Orders (authorization handled by OrderPolicy)
+    Route::resource('orders', OrderController::class)->only(['index', 'create', 'store', 'show']);
+    Route::prefix('orders/{order}')->name('orders.')->controller(OrderController::class)->group(function () {
+        Route::get('add-items', 'addItemsForm')->name('add-items');
+        Route::post('items', 'addItems')->name('items.store');
+        Route::patch('items/{item}/cancel', 'cancelItem')->name('items.cancel');
+        Route::post('cancel', 'cancel')->name('cancel');
+        Route::post('complete', 'complete')->name('complete');
+    });
 });
 
 Route::middleware('auth')->group(function () {

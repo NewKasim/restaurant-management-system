@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable(['number', 'capacity', 'area', 'status', 'is_active', 'sort_order', 'status_changed_at'])]
 class RestaurantTable extends Model
@@ -36,6 +38,17 @@ class RestaurantTable extends Model
                 $table->status_changed_at = now();
             }
         });
+    }
+
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
+
+    /** The running (open) order on this table, if any. */
+    public function openOrder(): HasOne
+    {
+        return $this->hasOne(Order::class)->where('status', 'open')->latestOfMany();
     }
 
     public function scopeActive(Builder $query): Builder

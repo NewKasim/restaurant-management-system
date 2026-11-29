@@ -54,6 +54,17 @@
                                     <div class="text-[11px] opacity-75">{{ __('since') }} {{ $table->status_changed_at->diffForHumans(short: true) }}</div>
                                 @endif
 
+                                @can('create', App\Models\Order::class)
+                                    @if ($table->is_active)
+                                        @if ($table->openOrder)
+                                            <a href="{{ route('orders.show', $table->openOrder) }}" class="mt-1 text-xs font-semibold underline">
+                                                {{ $table->openOrder->order_number }} · {{ setting('currency_symbol') }}{{ number_format($table->openOrder->subtotal, 0) }}
+                                            </a>
+                                        @elseif ($table->status->value !== 'occupied')
+                                            <a href="{{ route('orders.create', ['type' => 'dine_in', 'table' => $table->id]) }}" class="mt-1 text-xs font-semibold underline">+ {{ __('New order') }}</a>
+                                        @endif
+                                    @endif
+                                @endcan
                                 <div class="mt-2 flex items-center justify-between gap-1">
                                     @can('changeStatus', $table)
                                         <button type="button" @click="open = !open" class="text-xs px-2 py-1 rounded bg-white/80 border border-current">{{ __('Change') }} ▾</button>
