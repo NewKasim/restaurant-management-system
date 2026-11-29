@@ -27,8 +27,26 @@
                     </div>
 
                     @foreach ($order->items->groupBy('batch') as $batch => $items)
-                        <div class="px-4 pt-3 text-xs font-semibold uppercase tracking-wide text-gray-400">
-                            {{ __('KOT') }} #{{ $batch }} · {{ $items->first()->created_at->format('h:i A') }}
+                        @php
+                            $active = $items->reject->isCancelled();
+                            $readyCount = $active->filter(fn ($i) => $i->kot_status === App\Enums\KotStatus::Ready)->count();
+                        @endphp
+                        <div class="px-4 pt-3 flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                                {{ __('KOT') }} #{{ $batch }} · {{ $items->first()->created_at->format('h:i A') }}
+                                @if ($active->isNotEmpty())
+                                    · <a href="{{ route('kitchen.print', [$order, $batch]) }}" target="_blank" class="underline normal-case">🖨 {{ __('print') }}</a>
+                                @endif
+                            </span>
+                            @if ($order->isOpen() && $readyCount)
+                                @can('update-kot', App\Enums\KotStatus::Served)
+                                    <form method="POST" action="{{ route('kitchen.batches.update', [$order, $batch]) }}">
+                                        @csrf @method('PATCH')
+                                        <input type="hidden" name="status" value="served">
+                                        <button class="px-3 py-1 rounded-md text-xs font-semibold text-white bg-green-600">✓ {{ __('Mark served') }} ({{ $readyCount }})</button>
+                                    </form>
+                                @endcan
+                            @endif
                         </div>
                         <ul class="divide-y divide-gray-100">
                             @foreach ($items as $item)
@@ -39,7 +57,7 @@
                                         <div class="text-xs text-gray-500">
                                             {{ $item->quantity }} × {{ setting('currency_symbol') }}{{ number_format($item->unit_price, 2) }}
                                             @if ($item->notes) · <span class="italic">{{ $item->notes }}</span> @endif
-                                            @unless ($item->isCancelled()) · <span class="capitalize">{{ $item->kot_status }}</span> @endunless
+                                            @unless ($item->isCancelled()) · <span class="px-1.5 rounded {{ $item->kot_status->badgeClasses() }}">{{ $item->kot_status->label() }}</span> @endunless
                                         </div>
                                     </div>
                                     <div class="text-sm font-medium">{{ setting('currency_symbol') }}{{ number_format($item->line_total, 2) }}</div>

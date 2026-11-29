@@ -11,6 +11,33 @@
     <div class="py-6">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
             <x-flash />
+            @if ($errors->any())
+                <div class="rounded-md bg-red-50 p-3 text-sm text-red-800">{{ $errors->first() }}</div>
+            @endif
+
+            {{-- Food ready in kitchen, waiting to be served --}}
+            @if ($readyTickets->isNotEmpty())
+                <section class="bg-green-50 border border-green-200 rounded-lg p-4">
+                    <h3 class="font-semibold text-green-800 mb-2">🔔 {{ __('Ready to serve') }} ({{ $readyTickets->count() }})</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                        @foreach ($readyTickets as $kot)
+                            <div class="bg-white rounded-md p-3 flex items-center justify-between gap-2">
+                                <a href="{{ route('orders.show', $kot->order) }}" class="text-sm">
+                                    <span class="font-semibold">{{ $kot->order->headline() }}</span> · KOT #{{ $kot->batch }}
+                                    <div class="text-xs text-gray-500">{{ $kot->items->map(fn ($i) => $i->quantity.'× '.$i->item_name)->join(', ') }}</div>
+                                </a>
+                                @can('update-kot', App\Enums\KotStatus::Served)
+                                    <form method="POST" action="{{ route('kitchen.batches.update', [$kot->order, $kot->batch]) }}">
+                                        @csrf @method('PATCH')
+                                        <input type="hidden" name="status" value="served">
+                                        <button class="px-3 py-1.5 rounded-md text-xs font-semibold text-white bg-green-600 whitespace-nowrap">✓ {{ __('Served') }}</button>
+                                    </form>
+                                @endcan
+                            </div>
+                        @endforeach
+                    </div>
+                </section>
+            @endif
 
             <form method="GET" class="bg-white shadow-sm sm:rounded-lg p-4 grid grid-cols-2 md:grid-cols-5 gap-3">
                 <input type="search" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="{{ __('Order no, name, phone') }}" class="col-span-2 md:col-span-1 border-gray-300 rounded-md shadow-sm text-sm">

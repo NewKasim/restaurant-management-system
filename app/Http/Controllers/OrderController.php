@@ -12,6 +12,8 @@ use App\Models\MenuCategory;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\RestaurantTable;
+use App\Enums\KotStatus;
+use App\Services\KitchenService;
 use App\Services\OrderService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,6 +42,7 @@ class OrderController extends Controller
             ->withQueryString();
 
         return view('orders.index', [
+            'readyTickets' => app(KitchenService::class)->tickets([KotStatus::Ready]),
             'orders' => $orders,
             'filters' => $filters,
             'types' => OrderType::cases(),

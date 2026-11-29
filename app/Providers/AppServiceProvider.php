@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Policies\KitchenPolicy;
 use App\Services\SettingService;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -20,6 +22,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        Gate::define('view-kitchen', [KitchenPolicy::class, 'viewKitchen']);
+        Gate::define('print-kot', [KitchenPolicy::class, 'printKot']);
+        Gate::define('update-kot', [KitchenPolicy::class, 'updateKot']);
     }
 }

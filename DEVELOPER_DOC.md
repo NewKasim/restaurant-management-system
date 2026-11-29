@@ -53,8 +53,11 @@ app/
   Enums/TableStatus.php          # free / occupied / reserved
   Enums/OrderType.php            # dine_in / takeaway / delivery
   Enums/OrderStatus.php          # open / completed / cancelled
+  Enums/KotStatus.php            # pending / preparing / ready / served
   Services/SettingService.php    # cached restaurant settings
   Services/OrderService.php      # all order writes (transactions, totals, table status)
+  Services/KitchenService.php    # KOT tickets + status flow
+  Support/Kot.php                # KOT read model (order + batch)
   Support/helpers.php            # setting() global helper
   Http/Controllers/Admin/        # owner/admin controllers
   Http/Controllers/Auth/         # Breeze auth controllers
@@ -75,6 +78,7 @@ resources/views/
   menu/                          # menu categories + items screens
   tables/                        # floor view + table form
   orders/                        # orders list, POS create, add items, order detail
+  kitchen/                       # kitchen board, ticket card, KOT print
   components/order-pos.blade.php # Alpine POS (menu + cart)
 routes/web.php, routes/auth.php
 tests/Feature/                   # feature tests
@@ -92,7 +96,7 @@ tests/Feature/                   # feature tests
 | menu_items | Dishes: price, food_type (veg/non_veg/egg), is_available, image, soft deletes | belongsTo menu_categories |
 | restaurant_tables | Dining tables: number, capacity, area, status (free/occupied/reserved), is_active | hasMany orders, hasOne openOrder |
 | orders | Order header: number, type, status, table, customer, subtotal | belongsTo restaurant_tables (nullable), belongsTo users (created_by), hasMany order_items |
-| order_items | Order lines with name/price snapshot, qty, notes, kot_status, batch | belongsTo orders, belongsTo menu_items |
+| order_items | Order lines with name/price snapshot, qty, notes, kot_status + preparing_at/ready_at/served_at, batch (= KOT no.) | belongsTo orders, belongsTo menu_items |
 | password_reset_tokens, sessions, cache, jobs | Laravel framework tables | sessions.user_id → users |
 
 ## Demo login credentials
@@ -132,7 +136,7 @@ Password for all demo users: **`password`**
 - ✅ Step 3: Menu
 - ✅ Step 4: Tables
 - ✅ Step 5: Orders
-- ⏳ Step 6: KOT / Kitchen screen
+- ✅ Step 6: KOT / Kitchen screen
 - ⏳ Step 7: Billing (GST invoice)
 - ⏳ Step 8: Payments
 - ⏳ Step 9: Inventory
@@ -419,4 +423,52 @@ Password for all demo users: **`password`**
   - Waiter table ko manually "Free" kar deta to running order atak jaata → order chalu ho to free karna block kiya.
   - Order complete karna billing ka kaam hai → `manage billing` (Owner, Manager, Cashier) tak limited kiya.
 - **Suggested commit:** `feat: step 5 - orders (dine-in, takeaway, delivery) with POS screen and table sync`
+
+### Step 6: KOT / Kitchen screen
+- **Kya banaya:** **Kitchen board** (`/kitchen`) me 3 columns hain: **Pending → Preparing → Ready**. Har card ek KOT hai (order ka ek batch): table/type, order no., KOT #, kitne minute ho gaye (15 min ke baad blink karta hai), items qty ke saath, aur notes red me ("no cream"). Ek button se poora KOT aage badhta hai ("Start preparing", phir "Mark ready"). Agar card me ek se zyada items hain to har item alag bhi aage badh sakta hai. Board har 10 second me apne aap refresh hota hai (page reload ke bina). **KOT print** 80mm thermal printer ke size me hai. **Waiter side:** Orders list ke upar "🔔 Ready to serve" box hai jisme **✓ Served** button hai, aur order page pe har KOT ke saath status badge, "Mark served" aur print link. Status sirf ek-ek step aage jaata hai, na skip hota hai na peeche. Kitchen sirf Preparing/Ready kar sakta hai, aur Served floor staff (Waiter, Cashier, Manager, Owner) karta hai. Cancelled ya complete orders board se hat jaate hain.
+- **Commands chalaye:**
+  ```bash
+  php artisan migrate
+  npm run build
+  php artisan test
+  ```
+- **Files bani/badli:**
+  - `database/migrations/2026_11_29_070000_add_kot_timestamps_to_order_items_table.php` (new)
+  - `app/Enums/KotStatus.php` (new)
+  - `app/Support/Kot.php` (new)
+  - `app/Services/KitchenService.php` (new)
+  - `app/Policies/KitchenPolicy.php` (new) + `app/Providers/AppServiceProvider.php` (gates: `view-kitchen`, `print-kot`, `update-kot`)
+  - `app/Http/Requests/Kitchen/UpdateKotStatusRequest.php` (new)
+  - `app/Http/Controllers/KitchenController.php` (new), `OrderController.php` (ready tickets)
+  - `app/Models/OrderItem.php` (KotStatus cast, timestamps)
+  - `resources/views/kitchen/index.blade.php`, `_board.blade.php`, `_ticket.blade.php`, `print.blade.php` (new)
+  - `resources/views/orders/index.blade.php` (Ready to serve), `orders/show.blade.php` (KOT status, served, print)
+  - `resources/views/layouts/navigation.blade.php` (Kitchen link)
+  - `routes/web.php`
+  - `tests/Feature/KitchenTest.php` (new)
+- **Database:**
+  - `order_items` me naye columns: `preparing_at`, `ready_at`, `served_at` (kitchen time tracking / reports ke liye).
+  - `kot_status` (Step 5 me bana) ab `KotStatus` enum se cast hota hai: pending → preparing → ready → served.
+  - KOT alag table nahi hai: **KOT = order + batch number**. Har "Add items" ek naya batch banata hai.
+- **Routes:**
+  | Method | URL | Controller@method | Role |
+  |---|---|---|---|
+  | GET | `/kitchen` | `KitchenController@index` | Owner, Manager, Kitchen |
+  | GET | `/kitchen/board` | `@board` (auto-refresh partial) | Owner, Manager, Kitchen |
+  | PATCH | `/kitchen/orders/{order}/batches/{batch}` | `@updateBatch` (`status`=preparing/ready/served) | preparing/ready: Kitchen, Manager, Owner · served: Waiter, Cashier, Manager, Owner |
+  | PATCH | `/kitchen/items/{item}` | `@updateItem` | same as above |
+  | GET | `/kitchen/orders/{order}/batches/{batch}/print` | `@print` | Kitchen + order staff |
+- **Kaise test kare:**
+  1. `waiter@restaurant.test` → 2–3 dine-in orders banao.
+  2. Doosre browser/incognito me `kitchen@restaurant.test` → **Kitchen** → orders **Pending** me dikhenge. Waiter naya order de to 10 sec me board pe apne aap aa jayega.
+  3. **Start preparing** → card Preparing column me. **Mark ready** → Ready column me.
+  4. Waiter → **Orders** → upar "🔔 Ready to serve" → **✓ Served** → kitchen board se KOT hat jayega.
+  5. Order page pe item ke saath status badge, aur 🖨 print se KOT slip khulti hai.
+  6. Kitchen user "served" nahi kar sakta (403). Waiter/Cashier `/kitchen` nahi khol sakte (403).
+  7. `php artisan test` → 62 tests pass.
+- **Problems aur fix:**
+  - `status=pending` bhejne pe 403 aa raha tha, validation error nahi → Form Request me pending/unknown status pe authorize true rakha, taaki validation sahi error de.
+  - Test me pichhle request ka flash message ("KOT #1 (Table T2)…") agli page pe dikh raha tha, isliye `assertDontSee` galat fail hua → board partial (`/kitchen/board`) pe check kiya.
+  - Auto-refresh se Alpine components dobara init na ho, isliye board partial sirf plain forms use karta hai (Alpine nahi).
+- **Suggested commit:** `feat: step 6 - KOT kitchen board (pending, preparing, ready, served) with auto refresh and print`
 

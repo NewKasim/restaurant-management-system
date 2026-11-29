@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\KitchenController;
 use App\Http\Controllers\Menu\MenuCategoryController;
 use App\Http\Controllers\Menu\MenuItemController;
 use App\Http\Controllers\OrderController;
@@ -49,6 +50,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('items/{item}/cancel', 'cancelItem')->name('items.cancel');
         Route::post('cancel', 'cancel')->name('cancel');
         Route::post('complete', 'complete')->name('complete');
+    });
+
+    // Kitchen / KOT (authorization via KitchenPolicy gates)
+    Route::prefix('kitchen')->name('kitchen.')->controller(KitchenController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('board', 'board')->name('board');
+        Route::patch('orders/{order}/batches/{batch}', 'updateBatch')->whereNumber('batch')->name('batches.update');
+        Route::patch('items/{item}', 'updateItem')->name('items.update');
+        Route::get('orders/{order}/batches/{batch}/print', 'print')->whereNumber('batch')->name('print');
     });
 });
 
