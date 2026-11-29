@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\KitchenController;
 use App\Http\Controllers\Menu\MenuCategoryController;
 use App\Http\Controllers\Menu\MenuItemController;
@@ -50,6 +51,20 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('items/{item}/cancel', 'cancelItem')->name('items.cancel');
         Route::post('cancel', 'cancel')->name('cancel');
         Route::post('complete', 'complete')->name('complete');
+    });
+
+    // Billing (authorization via OrderPolicy::bill / voidBill and InvoicePolicy)
+    Route::prefix('orders/{order}/bill')->name('orders.bill.')->controller(InvoiceController::class)->group(function () {
+        Route::get('/', 'create')->name('create');
+        Route::post('preview', 'preview')->name('preview');
+        Route::post('/', 'store')->name('store');
+        Route::post('void', 'void')->name('void');
+    });
+    Route::prefix('invoices')->name('invoices.')->controller(InvoiceController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('{invoice}', 'show')->name('show');
+        Route::get('{invoice}/print', 'print')->name('print');
+        Route::get('{invoice}/pdf', 'pdf')->name('pdf');
     });
 
     // Kitchen / KOT (authorization via KitchenPolicy gates)

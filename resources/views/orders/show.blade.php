@@ -99,11 +99,55 @@
                         @endif
                     </div>
 
+                    {{-- Billing --}}
+                    @can('bill', $order)
+                        <a href="{{ route('orders.bill.create', $order) }}" class="flex w-full justify-center items-center px-4 py-3 bg-gray-800 rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-gray-700">🧾 {{ __('Generate bill') }}</a>
+                    @endcan
+
+                    @if ($order->activeInvoices->isNotEmpty())
+                        <div class="bg-white shadow-sm rounded-lg p-4 space-y-2">
+                            <h3 class="font-semibold text-gray-800">{{ __('Bill') }}</h3>
+                            @foreach ($order->activeInvoices as $invoice)
+                                <div class="flex items-center justify-between gap-2 text-sm border rounded-md p-2">
+                                    <div>
+                                        <a href="{{ route('invoices.show', $invoice) }}" class="font-medium text-indigo-700">{{ $invoice->invoice_number }}</a>
+                                        @if ($invoice->split_count > 1)<span class="text-xs text-gray-500">({{ $invoice->split_no }}/{{ $invoice->split_count }})</span>@endif
+                                        <div class="text-xs"><span class="px-1.5 rounded {{ $invoice->status->badgeClasses() }}">{{ $invoice->status->label() }}</span></div>
+                                    </div>
+                                    <div class="text-right">
+                                        <div class="font-semibold">{{ setting('currency_symbol') }}{{ number_format($invoice->grand_total, 2) }}</div>
+                                        <div class="text-xs space-x-1">
+                                            <a href="{{ route('invoices.print', $invoice) }}" target="_blank" class="underline">{{ __('Print') }}</a>
+                                            <a href="{{ route('invoices.pdf', $invoice) }}" class="underline">PDF</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            @endforeach
+                            @if ($order->activeInvoices->count() > 1)
+                                <div class="flex justify-between text-sm font-semibold pt-1">
+                                    <span>{{ __('Total') }}</span><span>{{ setting('currency_symbol') }}{{ number_format($order->activeInvoices->sum('grand_total'), 2) }}</span>
+                                </div>
+                            @endif
+                        </div>
+                    @endif
+
                     @can('complete', $order)
-                        <form method="POST" action="{{ route('orders.complete', $order) }}" onsubmit="return confirm('Complete this order?')">
+                        <form method="POST" action="{{ route('orders.complete', $order) }}" onsubmit="return confirm('Payment received? Complete this order?')">
                             @csrf
-                            <x-primary-button class="w-full justify-center py-3">{{ __('Complete order') }}</x-primary-button>
-                            <p class="mt-1 text-xs text-gray-500">{{ __('Billing & payment will be added in next steps.') }}</p>
+                            <x-primary-button class="w-full justify-center py-3 bg-green-600 hover:bg-green-700">✓ {{ __('Complete order') }}</x-primary-button>
+                            <p class="mt-1 text-xs text-gray-500">{{ __('Payment entry comes in the next step.') }}</p>
+                        </form>
+                    @endcan
+
+                    @can('voidBill', $order)
+                        <form method="POST" action="{{ route('orders.bill.void', $order) }}" x-data="{ open: {{ $errors->has('void_reason') ? 'true' : 'false' }} }" class="bg-white shadow-sm rounded-lg p-4">
+                            @csrf
+                            <button type="button" @click="open = !open" class="text-sm text-red-600 underline">{{ __('Void bill (edit order)') }}</button>
+                            <div x-show="open" x-cloak class="mt-2 space-y-2">
+                                <x-text-input name="void_reason" class="block w-full text-sm" placeholder="{{ __('Reason (required)') }}" :value="old('void_reason')" />
+                                <x-input-error :messages="$errors->get('void_reason')" />
+                                <x-danger-button class="w-full justify-center">{{ __('Confirm void') }}</x-danger-button>
+                            </div>
                         </form>
                     @endcan
 

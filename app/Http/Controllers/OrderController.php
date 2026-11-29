@@ -28,8 +28,8 @@ class OrderController extends Controller
     {
         Gate::authorize('viewAny', Order::class);
 
-        // Default view = running orders
-        $filters = $request->only(['status', 'type', 'date', 'search']) + ['status' => OrderStatus::Open->value];
+        // Default view = running orders (open + billed)
+        $filters = $request->only(['status', 'type', 'date', 'search']) + ['status' => 'running'];
         if ($request->has('status') && $request->input('status') === '') {
             $filters['status'] = null; // "All statuses"
         }
@@ -56,7 +56,7 @@ class OrderController extends Controller
 
         // Coming from floor view: if table already has a running order, open it instead.
         if ($tableId = $request->integer('table')) {
-            $running = Order::open()->where('restaurant_table_id', $tableId)->first();
+            $running = Order::running()->where('restaurant_table_id', $tableId)->first();
             if ($running) {
                 return redirect()->route('orders.show', $running);
             }
@@ -86,7 +86,7 @@ class OrderController extends Controller
     {
         Gate::authorize('view', $order);
 
-        $order->load(['restaurantTable', 'creator', 'items' => fn ($q) => $q->orderBy('batch')->orderBy('id')]);
+        $order->load(['restaurantTable', 'creator', 'activeInvoices', 'items' => fn ($q) => $q->orderBy('batch')->orderBy('id')]);
 
         return view('orders.show', ['order' => $order]);
     }

@@ -58,9 +58,26 @@ class Order extends Model
         return $this->items()->whereNull('cancelled_at');
     }
 
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
+    }
+
+    /** Non-void invoices (current bill, can be several when split). */
+    public function activeInvoices(): HasMany
+    {
+        return $this->invoices()->where('status', '!=', 'void')->orderBy('split_no');
+    }
+
     public function scopeOpen(Builder $query): Builder
     {
         return $query->where('status', OrderStatus::Open);
+    }
+
+    /** Open or billed: still on the floor. */
+    public function scopeRunning(Builder $query): Builder
+    {
+        return $query->whereIn('status', OrderStatus::running());
     }
 
     /**
@@ -69,7 +86,7 @@ class Order extends Model
     public function scopeFilter(Builder $query, array $filters): Builder
     {
         return $query
-            ->when($filters['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
+            ->when($filters['status'] ?? null, fn ($q, $s) => $s === 'running' ? $q->running() : $q->where('status', $s))
             ->when($filters['type'] ?? null, fn ($q, $t) => $q->where('type', $t))
             ->when($filters['date'] ?? null, fn ($q, $d) => $q->whereDate('created_at', $d))
             ->when($filters['search'] ?? null, fn ($q, $s) => $q->where(fn ($w) => $w
@@ -81,6 +98,16 @@ class Order extends Model
     public function isOpen(): bool
     {
         return $this->status === OrderStatus::Open;
+    }
+
+    public function isBilled(): bool
+    {
+        return $this->status === OrderStatus::Billed;
+    }
+
+    public function isRunning(): bool
+    {
+        return $this->status->isRunning();
     }
 
     public function recalculate(): void

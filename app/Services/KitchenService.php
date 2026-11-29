@@ -25,7 +25,7 @@ class KitchenService
             ->with('order.restaurantTable')
             ->whereNull('cancelled_at')
             ->whereIn('kot_status', [KotStatus::Pending, KotStatus::Preparing, KotStatus::Ready])
-            ->whereHas('order', fn ($q) => $q->where('status', OrderStatus::Open))
+            ->whereHas('order', fn ($q) => $q->whereIn('status', OrderStatus::running()))
             ->orderBy('created_at')
             ->orderBy('id')
             ->get();
@@ -98,7 +98,7 @@ class KitchenService
 
     protected function ensureOpen(Order $order): void
     {
-        if ($order->status !== OrderStatus::Open) {
+        if (! $order->status->isRunning()) {
             throw ValidationException::withMessages(['status' => "Order {$order->order_number} is {$order->status->value}."]);
         }
     }

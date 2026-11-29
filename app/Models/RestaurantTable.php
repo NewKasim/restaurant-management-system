@@ -45,10 +45,10 @@ class RestaurantTable extends Model
         return $this->hasMany(Order::class);
     }
 
-    /** The running (open) order on this table, if any. */
+    /** The running (open or billed) order on this table, if any. */
     public function openOrder(): HasOne
     {
-        return $this->hasOne(Order::class)->where('status', 'open')->latestOfMany();
+        return $this->hasOne(Order::class)->whereIn('status', ['open', 'billed'])->latestOfMany();
     }
 
     public function scopeActive(Builder $query): Builder

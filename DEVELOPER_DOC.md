@@ -54,10 +54,14 @@ app/
   Enums/OrderType.php            # dine_in / takeaway / delivery
   Enums/OrderStatus.php          # open / completed / cancelled
   Enums/KotStatus.php            # pending / preparing / ready / served
+  Enums/InvoiceStatus.php        # unpaid / paid / void
+  Enums/DiscountType.php         # percent / flat
   Services/SettingService.php    # cached restaurant settings
   Services/OrderService.php      # all order writes (transactions, totals, table status)
   Services/KitchenService.php    # KOT tickets + status flow
   Support/Kot.php                # KOT read model (order + batch)
+  Services/BillingService.php    # GST calculation, split, invoice numbering, void
+  Support/AmountInWords.php      # Indian amount in words (Lakh/Crore)
   Support/helpers.php            # setting() global helper
   Http/Controllers/Admin/        # owner/admin controllers
   Http/Controllers/Auth/         # Breeze auth controllers
@@ -79,6 +83,7 @@ resources/views/
   tables/                        # floor view + table form
   orders/                        # orders list, POS create, add items, order detail
   kitchen/                       # kitchen board, ticket card, KOT print
+  invoices/                      # billing screen, invoice view, 80mm print, PDF, register
   components/order-pos.blade.php # Alpine POS (menu + cart)
 routes/web.php, routes/auth.php
 tests/Feature/                   # feature tests
@@ -96,6 +101,8 @@ tests/Feature/                   # feature tests
 | menu_items | Dishes: price, food_type (veg/non_veg/egg), is_available, image, soft deletes | belongsTo menu_categories |
 | restaurant_tables | Dining tables: number, capacity, area, status (free/occupied/reserved), is_active | hasMany orders, hasOne openOrder |
 | orders | Order header: number, type, status, table, customer, subtotal | belongsTo restaurant_tables (nullable), belongsTo users (created_by), hasMany order_items |
+| invoices | GST tax invoice: FY-wise number, split no., seller snapshot, discount, service charge, CGST/SGST, round off, status | belongsTo orders, users (created_by, voided_by), hasMany invoice_items |
+| invoice_items | Invoice lines (name, qty — fractional for equal split, rate, amount) | belongsTo invoices, order_items (nullable) |
 | order_items | Order lines with name/price snapshot, qty, notes, kot_status + preparing_at/ready_at/served_at, batch (= KOT no.) | belongsTo orders, belongsTo menu_items |
 | password_reset_tokens, sessions, cache, jobs | Laravel framework tables | sessions.user_id → users |
 
@@ -122,6 +129,7 @@ Password for all demo users: **`password`**
 | cancel orders | ✅ | ✅ | | | |
 | view kitchen | ✅ | ✅ | | ✅ | |
 | manage billing | ✅ | ✅ | | | ✅ |
+| void invoices | ✅ | ✅ | | | |
 | manage payments | ✅ | ✅ | | | ✅ |
 | manage inventory | ✅ | ✅ | | ✅ | |
 | manage staff | ✅ | ✅ | | | |
@@ -137,7 +145,7 @@ Password for all demo users: **`password`**
 - ✅ Step 4: Tables
 - ✅ Step 5: Orders
 - ✅ Step 6: KOT / Kitchen screen
-- ⏳ Step 7: Billing (GST invoice)
+- ✅ Step 7: Billing (GST invoice)
 - ⏳ Step 8: Payments
 - ⏳ Step 9: Inventory
 - ⏳ Step 10: Staff (attendance, shifts)
@@ -471,4 +479,73 @@ Password for all demo users: **`password`**
   - Test me pichhle request ka flash message ("KOT #1 (Table T2)…") agli page pe dikh raha tha, isliye `assertDontSee` galat fail hua → board partial (`/kitchen/board`) pe check kiya.
   - Auto-refresh se Alpine components dobara init na ho, isliye board partial sirf plain forms use karta hai (Alpine nahi).
 - **Suggested commit:** `feat: step 6 - KOT kitchen board (pending, preparing, ready, served) with auto refresh and print`
+
+### Step 7: Billing (GST invoice, discount, split bill, PDF/print)
+- **Kya banaya:**
+  - **Generate bill** screen (Owner, Manager, Cashier). Isme discount (% ya flat ₹), service charge (agar settings me % set hai), customer name/phone/**GSTIN (B2B)** aur **split bill** ke options hain:
+    - **No split** — ek bill.
+    - **Equal** — N log (2–20). Har item ki quantity/amount N hisse me bat jaati hai (jaise 0.333×), aur bacha hua paisa last bill me jaata hai, taaki total exact match kare.
+    - **By items** — har item kisi bill (Bill 1, Bill 2…) me assign karte hain. Beech me koi bill khali nahi ho sakta.
+  - **Live preview:** har change pe server se calculation aata hai (JS me duplicate logic nahi hai). Galat discount pe error turant dikhta hai.
+  - **GST calculation (har bill):** subtotal − discount + service charge = **taxable value**. CGST = taxable × (GST/2)%, SGST = taxable × (GST/2)%. Grand total nearest rupee tak round hota hai, aur fark "Round off" line me dikhta hai. GST rate settings se aata hai (default 5% → 2.5% + 2.5%).
+  - **Invoice number** GST rule ke hisaab se financial year (April–March) wise hai: `INV/2627/0001`, max 16 characters. Void hua number dobara use nahi hota.
+  - **Seller snapshot:** bill banate waqt restaurant ka naam, address, GSTIN, FSSAI wagairah invoice me copy ho jaata hai, taaki baad me settings badalne se purana bill na badle.
+  - Bill banne ke baad order status **Billed** ho jaata hai. Fir naye items add nahi hote aur doosra bill nahi banta. Table occupied rehti hai aur kitchen board pe pending items dikhte rehte hain. **Complete order** ab sirf billed order pe chalta hai (Step 8 me payment ke saath automatic hoga).
+  - **Void bill** (Owner, Manager, reason zaroori): unpaid bill void ho jaata hai aur order wapas **Open** ho jaata hai, taaki edit karke dobara bill bana sakein. Paid bill void nahi hota.
+  - **Invoice view** (A4 layout: SAC 996331, place of supply, amount in words "Rupees … Only"), **80mm thermal print** aur **PDF download** (dompdf, ₹ symbol DejaVu Sans font se). **Invoices register** (`/invoices`) me search, status aur date filter hain.
+  - Settings me invoice prefix ab max 5 letters/digits hai (GST 16-char limit ki wajah se).
+- **Commands chalaye:**
+  ```bash
+  composer require barryvdh/laravel-dompdf
+  php artisan migrate
+  php artisan db:seed --class=RolesAndPermissionsSeeder   # void invoices permission
+  npm run build
+  php artisan test
+  ```
+- **Files bani/badli:**
+  - `database/migrations/2026_11_29_080000_create_invoices_table.php` (new: `invoices` + `invoice_items`)
+  - `app/Enums/InvoiceStatus.php`, `app/Enums/DiscountType.php` (new), `app/Enums/OrderStatus.php` (Billed, `running()`)
+  - `app/Models/Invoice.php`, `app/Models/InvoiceItem.php` (new), `app/Models/Order.php` (invoices, running scope), `app/Models/RestaurantTable.php` (openOrder = open/billed)
+  - `app/Services/BillingService.php` (new), `app/Services/OrderService.php` (complete needs billed), `app/Services/KitchenService.php` (billed orders bhi)
+  - `app/Support/AmountInWords.php` (new)
+  - `app/Policies/InvoicePolicy.php` (new), `app/Policies/OrderPolicy.php` (`bill`, `voidBill`, complete)
+  - `app/Http/Requests/Billing/GenerateBillRequest.php`, `VoidBillRequest.php` (new), `UpdateSettingsRequest.php` (prefix max 5)
+  - `app/Http/Controllers/InvoiceController.php` (new), `OrderController.php` (running filter)
+  - `resources/views/invoices/create.blade.php`, `_document.blade.php`, `show.blade.php`, `print.blade.php`, `pdf.blade.php`, `index.blade.php` (new)
+  - `resources/views/orders/show.blade.php` (bill section, void), `orders/index.blade.php` (Running filter), `settings/edit.blade.php`, `layouts/navigation.blade.php` (Invoices link)
+  - `database/seeders/RolesAndPermissionsSeeder.php`, `routes/web.php`, `composer.json`
+  - `tests/Feature/BillingTest.php` (new), `tests/Feature/OrderTest.php`
+- **Database:**
+  - `invoices`: `invoice_number` (unique), `financial_year` (e.g. 2627) + `sequence` (unique together), `order_id`, `split_no`/`split_count`, `status` (unpaid/paid/void), `seller` (JSON snapshot), `customer_name`/`phone`/`gstin`, `subtotal`, `discount_type`/`discount_value`/`discount_amount`, `service_charge_rate`/`amount`, `taxable_amount`, `cgst_rate`/`cgst_amount`, `sgst_rate`/`sgst_amount`, `round_off`, `grand_total`, `created_by`, `voided_at`/`voided_by`/`void_reason`.
+  - `invoice_items`: `invoice_id`, `order_item_id` (nullable), `item_name`, `food_type`, `quantity` decimal(8,3), `unit_price`, `line_total`.
+  - `orders.status` me naya value `billed`.
+- **Routes:**
+  | Method | URL | Controller@method | Role |
+  |---|---|---|---|
+  | GET | `/orders/{order}/bill` | `InvoiceController@create` | Owner, Manager, Cashier (open order) |
+  | POST | `/orders/{order}/bill/preview` | `@preview` (JSON) | same |
+  | POST | `/orders/{order}/bill` | `@store` | same |
+  | POST | `/orders/{order}/bill/void` | `@void` | Owner, Manager (`void invoices`) |
+  | GET | `/invoices` | `@index` | Owner, Manager, Cashier |
+  | GET | `/invoices/{invoice}` | `@show` | billing + order staff |
+  | GET | `/invoices/{invoice}/print` | `@print` (80mm) | billing + order staff |
+  | GET | `/invoices/{invoice}/pdf` | `@pdf` | billing + order staff |
+- **Kaise test kare:**
+  1. Waiter se dine-in order banao (e.g. 2× Paneer Tikka, Butter Chicken, 2× Garlic Naan, Sweet Lassi).
+  2. `cashier@restaurant.test` → order kholo → **🧾 Generate bill**.
+  3. Discount 10% daalo → preview turant update. **Equal** → 3 people → 3 bills dikhenge, total match karega. **By items** bhi try karo.
+  4. **Generate bill** → order "Billed", 3 invoices (INV/2627/0001…0003) Print/PDF links ke saath.
+  5. Invoice kholo → **PDF** download / **Print (80mm)**.
+  6. Waiter ab items add nahi kar sakta. `manager@restaurant.test` → **Void bill** + reason → order Open → dobara bill (naya number 0004).
+  7. Cashier → **✓ Complete order** → table free.
+  8. **Invoices** menu → register, filters.
+  9. `php artisan test` → 71 tests pass.
+- **Problems aur fix:**
+  - "Generate bill" click karne pe form submit nahi hota tha (browser test se pakda). Click se input blur hota → preview request start hoti → button "loading" me disable ho jaata, click ke beech me hi. Isliye loading pe disable karna hata diya (server khud validate karta hai).
+  - Equal split me paisa gum na ho, isliye har share neeche round hota hai aur last bill remainder leta hai. Flat discount bhi proportion me bat'ta hai aur last bill remainder leta hai. Tests check karte hain ki total exact match kare.
+  - GST invoice number 16 char limit → prefix 5 char tak, format `PREFIX/FY/0001`.
+  - PDF me ₹ symbol ke liye DejaVu Sans font use kiya (dompdf me built-in). Tailwind PDF me kaam nahi karta, isliye invoice document plain tables + inline CSS me banaya. Wahi partial screen aur PDF dono me use hota hai.
+  - Negative round off "₹-0.28" dikh raha tha → "-₹0.28" format kiya.
+  - Billed order kitchen board se gayab ho jaata aur table free dikhti → "running" (open + billed) concept add kiya.
+- **Suggested commit:** `feat: step 7 - GST billing with discount, service charge, split bill, invoice PDF and print`
 

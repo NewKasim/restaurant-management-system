@@ -41,7 +41,7 @@ class UpdateSettingsRequest extends FormRequest
             'gst_rate' => ['required', 'numeric', 'min:0', 'max:28'],
             'service_charge_rate' => ['required', 'numeric', 'min:0', 'max:20'],
             'currency_symbol' => ['required', 'string', 'max:5'],
-            'invoice_prefix' => ['required', 'string', 'max:10', 'alpha_dash'],
+            'invoice_prefix' => ['required', 'string', 'max:5', 'alpha_num'], // GST invoice no. max 16 chars
             'invoice_footer' => ['nullable', 'string', 'max:255'],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:1024'],
             'remove_logo' => ['nullable', 'boolean'],

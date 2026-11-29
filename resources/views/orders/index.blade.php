@@ -42,7 +42,8 @@
             <form method="GET" class="bg-white shadow-sm sm:rounded-lg p-4 grid grid-cols-2 md:grid-cols-5 gap-3">
                 <input type="search" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="{{ __('Order no, name, phone') }}" class="col-span-2 md:col-span-1 border-gray-300 rounded-md shadow-sm text-sm">
                 <select name="status" class="border-gray-300 rounded-md shadow-sm text-sm">
-                    <option value="">{{ __('All statuses') }}</option>
+                    <option value="running" @selected(($filters['status'] ?? '') === 'running')>{{ __('Running (open + billed)') }}</option>
+                    <option value="" @selected(($filters['status'] ?? '') === '')>{{ __('All statuses') }}</option>
                     @foreach ($statuses as $status)
                         <option value="{{ $status->value }}" @selected(($filters['status'] ?? '') === $status->value)>{{ $status->label() }}</option>
                     @endforeach

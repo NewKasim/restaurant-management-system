@@ -21,6 +21,11 @@
                             {{ __('Orders') }}
                         </x-nav-link>
                     @endcan
+                    @can('viewAny', App\Models\Invoice::class)
+                        <x-nav-link :href="route('invoices.index')" :active="request()->routeIs('invoices.*')">
+                            {{ __('Invoices') }}
+                        </x-nav-link>
+                    @endcan
                     @can('view-kitchen')
                         <x-nav-link :href="route('kitchen.index')" :active="request()->routeIs('kitchen.*')">
                             {{ __('Kitchen') }}
@@ -105,6 +110,11 @@
             @can('viewAny', App\Models\Order::class)
                 <x-responsive-nav-link :href="route('orders.index')" :active="request()->routeIs('orders.*')">
                     {{ __('Orders') }}
+                </x-responsive-nav-link>
+            @endcan
+            @can('viewAny', App\Models\Invoice::class)
+                <x-responsive-nav-link :href="route('invoices.index')" :active="request()->routeIs('invoices.*')">
+                    {{ __('Invoices') }}
                 </x-responsive-nav-link>
             @endcan
             @can('view-kitchen')

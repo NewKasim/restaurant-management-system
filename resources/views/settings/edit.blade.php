@@ -105,7 +105,7 @@
                         </div>
                         <div>
                             <x-input-label for="invoice_prefix" :value="__('Invoice prefix *')" />
-                            <x-text-input id="invoice_prefix" name="invoice_prefix" type="text" maxlength="10" class="mt-1 block w-full" :value="old('invoice_prefix', $settings['invoice_prefix'])" />
+                            <x-text-input id="invoice_prefix" name="invoice_prefix" type="text" maxlength="5" class="mt-1 block w-full" :value="old('invoice_prefix', $settings['invoice_prefix'])" />
                             <x-input-error :messages="$errors->get('invoice_prefix')" class="mt-1" />
                         </div>
                         <div class="sm:col-span-2">

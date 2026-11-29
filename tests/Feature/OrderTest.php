@@ -159,6 +159,9 @@ class OrderTest extends TestCase
         // Table cannot be freed manually while order is running
         $this->actingAs($this->user('waiter'))->patch('/tables/'.$this->table('T1')->id.'/status', ['status' => 'free'])->assertSessionHas('error');
 
+        // Complete needs a bill first
+        $this->actingAs($this->user('cashier'))->post("/orders/{$order->id}/complete")->assertForbidden();
+        $this->actingAs($this->user('cashier'))->post("/orders/{$order->id}/bill", ['split_mode' => 'none'])->assertRedirect();
         $this->actingAs($this->user('cashier'))->post("/orders/{$order->id}/complete")->assertRedirect();
         $order->refresh();
         $this->assertSame(OrderStatus::Completed, $order->status);

@@ -108,15 +108,13 @@ class OrderService
     }
 
     /**
-     * Close the order. Step 7/8 (billing + payment) will call this after payment.
+     * Close a billed order and free its table. Payments (Step 8) call this once the bill is paid.
      */
     public function complete(Order $order): void
     {
         DB::transaction(function () use ($order) {
-            $this->ensureOpen($order);
-
-            if (! $order->activeItems()->exists()) {
-                throw ValidationException::withMessages(['order' => 'Order has no items. Cancel it instead.']);
+            if (! $order->isBilled()) {
+                throw ValidationException::withMessages(['order' => 'Generate the bill before completing the order.']);
             }
 
             $order->update(['status' => OrderStatus::Completed, 'completed_at' => now()]);

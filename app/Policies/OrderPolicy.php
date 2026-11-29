@@ -43,6 +43,18 @@ class OrderPolicy
     /** Closing an order is a billing action: Owner, Manager, Cashier. */
     public function complete(User $user, Order $order): bool
     {
-        return $user->can('manage billing') && $order->isOpen();
+        return $user->can('manage billing') && $order->isBilled();
+    }
+
+    /** Generate GST bill: Owner, Manager, Cashier, only while order is open. */
+    public function bill(User $user, Order $order): bool
+    {
+        return $user->can('manage billing') && $order->isOpen() && $order->activeItems()->exists();
+    }
+
+    /** Void current unpaid bill: Owner, Manager. */
+    public function voidBill(User $user, Order $order): bool
+    {
+        return $user->can('void invoices') && $order->isBilled();
     }
 }
