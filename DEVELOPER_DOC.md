@@ -76,6 +76,7 @@ app/
   Services/AttendanceService.php # clock in/out, manual marking, late/half day/overtime calc
   Services/CustomerService.php   # customer by phone, loyalty earn / redeem / reverse / adjust
   Services/ReservationService.php # bookings: clash check, table availability, auto "Reserved", seat
+  Services/ReportService.php     # date presets, sales/monthly/items/categories/payments/GST/hourly reports
   Support/helpers.php            # setting() global helper
   Http/Controllers/Admin/        # owner/admin controllers
   Http/Controllers/Auth/         # Breeze auth controllers
@@ -83,6 +84,7 @@ app/
   Http/Controllers/Inventory/    # raw materials, stock ledger, recipes
   Http/Controllers/Staff/        # staff accounts, shifts, attendance register + report
   Http/Controllers/MyAttendanceController.php # own clock in/out + history
+  Http/Controllers/ReportController.php # report pages + CSV export
   Http/Requests/                 # Form Requests (validation)
   Models/                        # Eloquent models
   Policies/                      # authorization policies
@@ -91,6 +93,7 @@ config/permission.php            # Spatie config
 config/restaurant.php            # default (fallback) restaurant settings
 database/migrations/             # schema
 database/seeders/                # roles, permissions, demo users
+database/seeders/DemoSalesSeeder.php # 45 days of demo sales (only on db:seed, skipped in tests)
 resources/views/
   admin/                         # admin screens
   components/                    # Blade components (role-badge, ...)
@@ -108,6 +111,8 @@ resources/views/
   attendance/me.blade.php        # my attendance (all roles)
   customers/                     # customer list, profile (history + points), form
   reservations/                  # day view of bookings, booking form (live table availability)
+  reports/                       # sales, monthly, items, payments, GST reports (+ _header tabs/filters)
+  components/bar-chart.blade.php # CSS bar chart with hover tooltip (no JS library)
 routes/console.php               # reservations:sync command + scheduler (every 5 min)
   components/order-pos.blade.php # Alpine POS (menu + cart)
 routes/web.php, routes/auth.php
@@ -187,7 +192,7 @@ Password for all demo users: **`password`**
 - ✅ Step 10: Staff (attendance, shifts)
 - ✅ Step 11: Customers + loyalty
 - ✅ Step 12: Table reservation
-- ⏳ Step 13: Reports
+- ✅ Step 13: Reports
 - ⏳ Step 14: Dashboard
 - ⏳ Step 15: WhatsApp share + final testing + cleanup
 
@@ -928,3 +933,56 @@ Password for all demo users: **`password`**
   - Test me apostrophe ("Today's") HTML me `&#039;` escape hota hai → `assertSee()` escaping ke saath use kiya.
   - Table pe naya status logic Step 4 ke manual "Reserved" ko overwrite na kare, isliye sync sirf Free → Reserved karta hai; Reserved → Free sirf booking cancel/no show/move pe aur sirf jab koi aur booking ya order na ho.
 - **Suggested commit:** `feat: step 12 - table reservations (booking with clash check, auto reserved status, seat to order, no show)`
+
+### Step 13: Reports
+- **Kya banaya:**
+  - Naya nav link **Reports** (sirf Owner, Manager — gate `view-reports`). Upar 5 tabs: **Sales, Monthly, Items, Payments, GST**.
+  - **Date filter (har report pe same):** Today, Yesterday, This week, This month (default), Last month, Last 30 days, Custom (from/to). Range max 366 din. Har report pe **⬇️ CSV** button (Excel me seedha khulta hai, UTF-8 BOM ke saath taaki ₹ sahi dikhe).
+  - **Sales (daily)** `/reports`: cards — Net sales (incl. GST), bills/orders count, Collected + Due, Average bill + guests, GST collected + taxable. **Day-wise bar chart** (hover pe date, amount, bills). Bill breakup (gross, discount, loyalty discount, service charge, CGST, SGST, round off, net), order type wise (Dine-in/Takeaway/Delivery), **peak hours** chart, aur day-wise table.
+  - **Monthly** `/reports/monthly?fy=`: Indian financial year (April–March) ke 12 mahine — bills, taxable, GST, net, collected. FY dropdown, bar chart, total row.
+  - **Items** `/reports/items`: **top selling items** (qty, revenue, share %) — sort by revenue (default) ya qty. Category wise sale bhi.
+  - **Payments** `/reports/payments`: payment-wise summary (Cash / UPI / Card) — count, amount, share %, day-wise method breakup.
+  - **GST** `/reports/gst`: taxable, CGST, SGST, invoice value; GST rate wise summary; B2B bills (customer GSTIN wale) list — CA/GSTR-1 ke liye CSV.
+  - Void bills aur voided payments kisi report me count nahi hote. Sab amount invoice ke snapshot se (purane bill rate badalne pe bhi sahi).
+  - Chart bina kisi JS library ke (Blade + Tailwind + Alpine), mobile pe bhi fit. Chart ke neeche hamesha table (data dekhne ka accessible tareeka).
+  - **Demo data:** `DemoSalesSeeder` pichhle 45 din ki ~350 bills banata hai **asli services se** (order → KOT → bill → payment), isliye stock, loyalty points aur customer visits bhi realistic ban jaate hain. Sirf `db:seed` pe chalta hai, agar pehle se koi invoice ho to skip; tests me nahi chalta.
+- **Commands chalaye:**
+  ```bash
+  php artisan make:controller ReportController
+  php artisan make:seeder DemoSalesSeeder
+  php artisan make:test ReportTest
+  php artisan migrate:fresh --seed
+  npm run build
+  php artisan test
+  ```
+- **Files bani/badli:**
+  - `app/Services/ReportService.php`, `app/Http/Controllers/ReportController.php` (new)
+  - `app/Providers/AppServiceProvider.php` (gate `view-reports`)
+  - `resources/views/reports/{_header,sales,monthly,items,payments,gst}.blade.php`, `components/bar-chart.blade.php` (new)
+  - `resources/views/layouts/navigation.blade.php` (Reports link), `routes/web.php`
+  - `database/seeders/DemoSalesSeeder.php` (new), `DatabaseSeeder.php`
+  - `tests/Feature/ReportTest.php` (new)
+- **Database:** koi nayi table nahi. Reports `invoices`, `invoice_items`, `order_items`, `menu_items`, `menu_categories`, `payments`, `orders` se read-only queries (aggregation portable rakha, MySQL aur SQLite dono pe chale).
+- **Routes:**
+  | Method | URL | Controller@method | Role |
+  |---|---|---|---|
+  | GET | `/reports?preset=&from=&to=&export=csv` | `ReportController@sales` | Owner, Manager |
+  | GET | `/reports/monthly?fy=&export=csv` | `@monthly` | same |
+  | GET | `/reports/items?preset=&sort=qty\|amount&export=csv` | `@items` | same |
+  | GET | `/reports/payments?preset=&export=csv` | `@payments` | same |
+  | GET | `/reports/gst?preset=&export=csv` | `@gst` | same |
+- **Validation (short):** galat preset → default This month; custom `from`/`to` galat date ho to aaj; `to < from` ho to dono swap; range max 366 din; `fy` pichhle 10 saal se current FY tak clamp; `sort` qty warna amount. Galat input pe error nahi, safe default.
+- **Kaise test kare:**
+  1. `php artisan migrate:fresh --seed` (demo sales ke saath).
+  2. `manager@restaurant.test` → **Reports** → Last 30 days → cards, day-wise chart (bar pe hover), peak hours.
+  3. Monthly tab → current FY ke Oct–Nov me sale. Items tab → top items, sort Revenue. Payments → Cash/UPI/Card share. GST → CGST + SGST = total GST.
+  4. Kisi bhi tab pe **CSV** → file download, Excel me khole.
+  5. Koi bill void karo → Sales report me net kam ho jaata hai.
+  6. Waiter/Kitchen/Cashier → nav me Reports nahi, `/reports` pe 403.
+  7. Mobile (390px) pe page bina side scroll ke.
+  8. `php artisan test` → 114 tests pass.
+- **Problems aur fix:**
+  - CSV test fail: `fputcsv` space wale header ko quote karta hai (`"Invoice no"`) → test ka expected string theek kiya.
+  - Demo seeder ki dates 2024 me chali gayi: `Carbon::setTestNow()` ke baad `today()` bhi badal jaata hai → loop se pehle `$base = today()->toImmutable()` fix kiya.
+  - Mobile pe chart (30 bars) aur "max ₹…" caption bahar nikal rahe the → flex items pe `min-w-0`, caption `flex-wrap`, labels row `overflow-hidden`; KPI numbers mobile pe `text-lg`.
+- **Suggested commit:** `feat: step 13 - reports (daily/monthly sales, top items, categories, payment & GST summary, CSV export)`

@@ -27,6 +27,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('view-kitchen', [KitchenPolicy::class, 'viewKitchen']);
         Gate::define('print-kot', [KitchenPolicy::class, 'printKot']);
         Gate::define('update-kot', [KitchenPolicy::class, 'updateKot']);
+        Gate::define('view-reports', fn ($user) => $user->can('view reports'));
 
         // Low stock count badge on the Inventory nav link
         View::composer('layouts.navigation', function ($view) {

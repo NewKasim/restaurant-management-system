@@ -19,5 +19,10 @@ class DatabaseSeeder extends Seeder
             CustomerSeeder::class,
             ReservationSeeder::class,
         ]);
+
+        // Past sales for Reports / Dashboard demo (not needed in tests)
+        if (! app()->runningUnitTests()) {
+            $this->call(DemoSalesSeeder::class);
+        }
     }
 }

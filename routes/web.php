@@ -13,6 +13,7 @@ use App\Http\Controllers\Menu\MenuItemController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\RestaurantTableController;
 use App\Http\Controllers\SettingController;
@@ -99,6 +100,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('customers/lookup', [CustomerController::class, 'lookup'])->name('customers.lookup');
     Route::post('customers/{customer}/points', [CustomerController::class, 'adjustPoints'])->name('customers.points');
     Route::resource('customers', CustomerController::class);
+
+    // Reports (Owner, Manager: "view reports")
+    Route::prefix('reports')->name('reports.')->controller(ReportController::class)->group(function () {
+        Route::get('/', 'sales')->name('sales');
+        Route::get('monthly', 'monthly')->name('monthly');
+        Route::get('items', 'items')->name('items');
+        Route::get('payments', 'payments')->name('payments');
+        Route::get('gst', 'gst')->name('gst');
+    });
 
     // Table reservations (authorization via ReservationPolicy)
     Route::get('reservations/availability', [ReservationController::class, 'availability'])->name('reservations.availability');

@@ -31,6 +31,11 @@
                             {{ __('Payments') }}
                         </x-nav-link>
                     @endcan
+                    @can('view-reports')
+                        <x-nav-link :href="route('reports.sales')" :active="request()->routeIs('reports.*')">
+                            {{ __('Reports') }}
+                        </x-nav-link>
+                    @endcan
                     @can('view-kitchen')
                         <x-nav-link :href="route('kitchen.index')" :active="request()->routeIs('kitchen.*')">
                             {{ __('Kitchen') }}
@@ -146,6 +151,11 @@
             @can('viewAny', App\Models\Payment::class)
                 <x-responsive-nav-link :href="route('payments.index')" :active="request()->routeIs('payments.index')">
                     {{ __('Payments') }}
+                </x-responsive-nav-link>
+            @endcan
+            @can('view-reports')
+                <x-responsive-nav-link :href="route('reports.sales')" :active="request()->routeIs('reports.*')">
+                    {{ __('Reports') }}
                 </x-responsive-nav-link>
             @endcan
             @can('view-kitchen')
