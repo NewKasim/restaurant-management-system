@@ -50,6 +50,8 @@ class MenuCategoryController extends Controller
 
     public function destroy(MenuCategory $category): RedirectResponse
     {
+        Gate::authorize('update', $category); // 403 for roles that cannot manage menu
+
         if (! Gate::allows('delete', $category)) {
             return back()->with('error', 'Category has items. Move or delete the items first.');
         }

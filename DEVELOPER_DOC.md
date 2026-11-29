@@ -50,6 +50,7 @@ Tests: `php artisan test` (uses in-memory SQLite, see `phpunit.xml`).
 app/
   Enums/Role.php                 # role names + labels
   Enums/FoodType.php             # veg / non_veg / egg
+  Enums/TableStatus.php          # free / occupied / reserved
   Services/SettingService.php    # cached restaurant settings
   Support/helpers.php            # setting() global helper
   Http/Controllers/Admin/        # owner/admin controllers
@@ -69,6 +70,7 @@ resources/views/
   layouts/                       # app/guest layouts + navigation
   settings/                      # restaurant settings screen
   menu/                          # menu categories + items screens
+  tables/                        # floor view + table form
 routes/web.php, routes/auth.php
 tests/Feature/                   # feature tests
 ```
@@ -83,6 +85,7 @@ tests/Feature/                   # feature tests
 | settings | Key/value restaurant settings (name, logo_path, gstin, gst_rate, ...) | standalone, read via `setting()` |
 | menu_categories | Menu sections (Starters, Breads...) with display order and show/hide | hasMany menu_items |
 | menu_items | Dishes: price, food_type (veg/non_veg/egg), is_available, image, soft deletes | belongsTo menu_categories |
+| restaurant_tables | Dining tables: number, capacity, area, status (free/occupied/reserved), is_active | (Step 5: orders.restaurant_table_id) |
 | password_reset_tokens, sessions, cache, jobs | Laravel framework tables | sessions.user_id → users |
 
 ## Demo login credentials
@@ -103,6 +106,7 @@ Password for all demo users: **`password`**
 | manage settings | ✅ | | | | |
 | manage menu | ✅ | ✅ | | | |
 | manage tables | ✅ | ✅ | ✅ | | |
+| configure tables | ✅ | ✅ | | | |
 | manage orders | ✅ | ✅ | ✅ | | ✅ |
 | view kitchen | ✅ | ✅ | | ✅ | |
 | manage billing | ✅ | ✅ | | | ✅ |
@@ -118,7 +122,7 @@ Password for all demo users: **`password`**
 - ✅ Step 1: Project setup + Auth + Roles + seeders
 - ✅ Step 2: Restaurant settings
 - ✅ Step 3: Menu
-- ⏳ Step 4: Tables
+- ✅ Step 4: Tables
 - ⏳ Step 5: Orders
 - ⏳ Step 6: KOT / Kitchen screen
 - ⏳ Step 7: Billing (GST invoice)
@@ -295,4 +299,54 @@ Password for all demo users: **`password`**
   - Unchecked checkbox request me aata hi nahi → hidden `0` input + `prepareForValidation()` me `boolean()`.
   - Soft deleted items bhi FK ki wajah se category delete rokte hain → policy `withTrashed()` se check karti hai aur user ko clear error message milta hai.
 - **Suggested commit:** `feat: step 3 - menu categories and items with veg/non-veg, availability and images`
+
+### Step 4: Tables
+- **Kya banaya:** Tables module. **Floor view** me tables area-wise (AC Hall, Garden, Family Room) dikhti hain. Rang se status pata chalta hai: green = Free, red = Occupied, yellow = Reserved. Upar 3 summary boxes me har status ka count hai, aur box pe click karne se list us status se filter ho jaati hai. Area filter chips bhi hain. Har card pe table number, seats, status aur "since 5m" (kab se occupied/reserved) dikhta hai. **Change ▾** menu se status badla ja sakta hai. Owner/Manager table add, edit aur delete kar sakte hain (number, seats, area, display order, active). Sirf free table delete hoti hai. Inactive table waiter ko nahi dikhti. Nayi permission `configure tables` (Owner, Manager) add ki. Demo data me 14 tables hain.
+- **Commands chalaye:**
+  ```bash
+  php artisan migrate
+  php artisan db:seed --class=RolesAndPermissionsSeeder   # new permission
+  php artisan db:seed --class=TableSeeder
+  npm run build
+  php artisan test
+  ```
+- **Files bani/badli:**
+  - `database/migrations/2026_11_29_050000_create_restaurant_tables_table.php` (new)
+  - `app/Enums/TableStatus.php` (new)
+  - `app/Models/RestaurantTable.php` (new), `database/factories/RestaurantTableFactory.php` (new)
+  - `app/Policies/RestaurantTablePolicy.php` (new)
+  - `app/Http/Requests/Table/RestaurantTableRequest.php`, `ChangeTableStatusRequest.php` (new)
+  - `app/Http/Controllers/RestaurantTableController.php` (new)
+  - `app/Http/Controllers/Menu/MenuCategoryController.php` (destroy: 403 pehle check)
+  - `database/seeders/TableSeeder.php` (new), `RolesAndPermissionsSeeder.php` (`configure tables`), `DatabaseSeeder.php`
+  - `resources/views/tables/index.blade.php`, `resources/views/tables/form.blade.php` (new)
+  - `resources/views/layouts/navigation.blade.php` (Tables link)
+  - `resources/css/app.css` (`[x-cloak]`), `tailwind.config.js` (scan `app/Enums`)
+  - `routes/web.php`
+  - `tests/Feature/TableTest.php` (new), `tests/Feature/MenuTest.php`
+- **Database:**
+  - `restaurant_tables`: `number` (unique, e.g. T1/G-4), `capacity` (seats), `area` (section), `status` enum(free, occupied, reserved), `is_active`, `sort_order`, `status_changed_at` (status badalne par auto set hota hai). Index on (`status`, `is_active`).
+  - Table ka naam `restaurant_tables` rakha, kyunki "tables" SQL me confusing hai.
+- **Routes:**
+  | Method | URL | Controller@method | Role |
+  |---|---|---|---|
+  | GET | `/tables` | `RestaurantTableController@index` | Owner, Manager, Waiter |
+  | PATCH | `/tables/{table}/status` | `@changeStatus` | Owner, Manager, Waiter |
+  | GET/POST | `/tables/create`, `/tables` | `@create` / `@store` | Owner, Manager |
+  | GET/PUT | `/tables/{table}/edit`, `/tables/{table}` | `@edit` / `@update` | Owner, Manager |
+  | DELETE | `/tables/{table}` | `@destroy` (only free) | Owner, Manager |
+- **Validation (short):** number required, unique, sirf letters/digits/dash (auto uppercase); seats 1–50; area max 50; status free/occupied/reserved.
+- **Kaise test kare:**
+  1. `waiter@restaurant.test` / `password` → nav me **Tables** → floor view.
+  2. T3 pe **Change ▾ → Mark Occupied** → card red ho jayega, upar Occupied count 1.
+  3. "Occupied" summary box click karo → sirf occupied tables. "Garden" chip → sirf garden tables.
+  4. Waiter ko "+ Add table" / Edit nahi dikhta; `/tables/create` pe 403.
+  5. `manager@restaurant.test` → **+ Add table** → `R1`, 4 seats, area "Rooftop" → Save. Edit page se occupied table delete karne ki koshish karo, error aayega.
+  6. `kitchen` / `cashier` → `/tables` pe 403.
+  7. `php artisan test` → 46 tests pass.
+- **Problems aur fix:**
+  - Occupied wala red dot nahi dikh raha tha, kyunki Tailwind classes enum (`app/Enums`) me thi aur Tailwind wahan scan nahi karta tha → `tailwind.config.js` content me `./app/Enums/**/*.php` add kiya.
+  - Waiter delete kare to 403 ki jagah "redirect with error" aa raha tha (test se pakda) → `destroy()` me pehle `Gate::authorize('update')` (permission → 403), phir state check (occupied → friendly error). Yahi fix menu category delete me bhi lagaya.
+  - Status dropdown page load pe flash hota tha → `[x-cloak]` CSS add kiya.
+- **Suggested commit:** `feat: step 4 - tables with floor view, status (free/occupied/reserved) and areas`
 

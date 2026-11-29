@@ -67,6 +67,7 @@ class MenuTest extends TestCase
             $this->actingAs($this->user($role))->get('/menu/items')->assertForbidden();
             $this->actingAs($this->user($role))->patch("/menu/items/{$item->id}/availability")->assertForbidden();
             $this->actingAs($this->user($role))->post('/menu/categories', ['name' => 'X'])->assertForbidden();
+            $this->actingAs($this->user($role))->delete('/menu/categories/'.MenuCategory::first()->id)->assertForbidden();
         }
     }
 

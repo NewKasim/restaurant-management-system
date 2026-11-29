@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Menu\MenuCategoryController;
 use App\Http\Controllers\Menu\MenuItemController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RestaurantTableController;
 use App\Http\Controllers\SettingController;
 use Illuminate\Support\Facades\Route;
 
@@ -34,6 +35,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('items/{item}/availability', [MenuItemController::class, 'toggleAvailability'])
             ->name('items.availability');
     });
+
+    // Tables (authorization handled by RestaurantTablePolicy)
+    Route::resource('tables', RestaurantTableController::class)->except('show');
+    Route::patch('tables/{table}/status', [RestaurantTableController::class, 'changeStatus'])->name('tables.status');
 });
 
 Route::middleware('auth')->group(function () {

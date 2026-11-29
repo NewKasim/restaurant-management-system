@@ -20,6 +20,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'manage settings',
         'manage menu',
         'manage tables',
+        'configure tables',
         'manage orders',
         'view kitchen',
         'manage billing',
@@ -42,7 +43,7 @@ class RolesAndPermissionsSeeder extends Seeder
         return [
             RoleEnum::Owner->value => self::PERMISSIONS,
             RoleEnum::Manager->value => [
-                'manage menu', 'manage tables', 'manage orders', 'view kitchen',
+                'manage menu', 'manage tables', 'configure tables', 'manage orders', 'view kitchen',
                 'manage billing', 'manage payments', 'manage inventory', 'manage staff',
                 'manage customers', 'manage reservations', 'view reports', 'view dashboard',
             ],

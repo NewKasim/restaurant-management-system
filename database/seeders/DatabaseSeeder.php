@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
             DemoUserSeeder::class,
             SettingSeeder::class,
             MenuSeeder::class,
+            TableSeeder::class,
         ]);
     }
 }
