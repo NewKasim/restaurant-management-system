@@ -55,6 +55,20 @@
                 </div>
             @endif
 
+            @if ($reservations->isNotEmpty())
+                <div class="bg-white shadow-sm rounded-lg p-4">
+                    <h3 class="font-semibold text-gray-800 mb-2">{{ __('Reservations') }}</h3>
+                    <div class="flex flex-wrap gap-2 text-sm">
+                        @foreach ($reservations as $r)
+                            <a href="{{ route('reservations.edit', $r) }}" class="px-2 py-1 rounded border">
+                                {{ $r->reserved_at->format('d M, h:i A') }} · 👥 {{ $r->guests }}
+                                <span class="px-1.5 rounded text-xs {{ $r->status->badgeClasses() }}">{{ $r->status->label() }}</span>
+                            </a>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
             <div class="grid gap-4 lg:grid-cols-2">
                 {{-- Order history --}}
                 <div>

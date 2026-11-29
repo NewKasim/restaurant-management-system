@@ -30,5 +30,10 @@ return [
         'loyalty_point_value' => '1',         // ₹ value of 1 point when redeemed
         'loyalty_min_redeem' => '50',         // minimum points to redeem at once
         'loyalty_max_redeem_percent' => '50', // max % of bill (after discount) payable by points
+        'reservation_duration_minutes' => '90', // default time a booked table is blocked
+        'reservation_hold_minutes' => '60',     // table shows "Reserved" this long before arrival
+        'reservation_grace_minutes' => '20',    // after this, a not-arrived booking is shown as late
+        'reservation_open_time' => '11:00',     // bookings accepted from (first slot)
+        'reservation_close_time' => '23:00',    // last arrival time
     ],
 ];

@@ -8,6 +8,7 @@
             <x-flash />
             <x-clock-card />
             <x-low-stock-alert />
+            <x-todays-reservations />
             <div class="bg-white shadow-sm sm:rounded-lg p-6">
                 <p class="text-lg text-gray-900">
                     {{ __('Welcome') }}, <span class="font-semibold">{{ auth()->user()->name }}</span>

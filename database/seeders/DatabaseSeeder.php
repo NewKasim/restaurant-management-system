@@ -17,6 +17,7 @@ class DatabaseSeeder extends Seeder
             InventorySeeder::class,
             StaffSeeder::class,
             CustomerSeeder::class,
+            ReservationSeeder::class,
         ]);
     }
 }

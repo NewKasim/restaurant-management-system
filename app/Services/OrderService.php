@@ -8,6 +8,7 @@ use App\Enums\TableStatus;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Reservation;
 use App\Models\RestaurantTable;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -57,6 +58,17 @@ class OrderService
 
             $this->insertItems($order, $items, 1);
             $table?->update(['status' => TableStatus::Occupied]);
+
+            if (! empty($data['reservation_id'])) {
+                $reservation = Reservation::lockForUpdate()->findOrFail($data['reservation_id']);
+                if ($type !== OrderType::DineIn) {
+                    throw ValidationException::withMessages(['reservation_id' => 'A reservation can be seated only with a dine-in order.']);
+                }
+                if (! $order->customer_id && $reservation->customer_id) {
+                    $order->update(['customer_id' => $reservation->customer_id, 'customer_name' => $reservation->customer_name, 'customer_phone' => $reservation->customer_phone]);
+                }
+                app(ReservationService::class)->markSeated($reservation, $order);
+            }
 
             return $order;
         });

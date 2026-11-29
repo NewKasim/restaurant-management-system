@@ -6,6 +6,7 @@ use App\Enums\TableStatus;
 use App\Http\Requests\Table\ChangeTableStatusRequest;
 use App\Http\Requests\Table\RestaurantTableRequest;
 use App\Models\RestaurantTable;
+use App\Services\ReservationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -19,6 +20,8 @@ class RestaurantTableController extends Controller
     public function index(Request $request): View
     {
         Gate::authorize('viewAny', RestaurantTable::class);
+
+        app(ReservationService::class)->syncTableStatuses();
 
         $filters = $request->only(['area', 'status']);
         $canConfigure = $request->user()->can('create', RestaurantTable::class);
@@ -41,6 +44,7 @@ class RestaurantTableController extends Controller
             'counts' => $counts,
             'areas' => RestaurantTable::whereNotNull('area')->distinct()->orderBy('area')->pluck('area'),
             'statuses' => TableStatus::cases(),
+            'upcoming' => app(ReservationService::class)->nextByTable(),
         ]);
     }
 

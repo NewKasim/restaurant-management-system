@@ -56,6 +56,11 @@ class UpdateSettingsRequest extends FormRequest
             'loyalty_point_value' => ['sometimes', 'required', 'numeric', 'min:0.01', 'max:100'],
             'loyalty_min_redeem' => ['sometimes', 'required', 'integer', 'min:0', 'max:100000'],
             'loyalty_max_redeem_percent' => ['sometimes', 'required', 'numeric', 'min:0', 'max:100'],
+            'reservation_duration_minutes' => ['sometimes', 'required', 'integer', 'min:30', 'max:480'],
+            'reservation_hold_minutes' => ['sometimes', 'required', 'integer', 'min:0', 'max:240'],
+            'reservation_grace_minutes' => ['sometimes', 'required', 'integer', 'min:0', 'max:120'],
+            'reservation_open_time' => ['sometimes', 'required', 'date_format:H:i'],
+            'reservation_close_time' => ['sometimes', 'required', 'date_format:H:i', 'after:reservation_open_time'],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:1024'],
             'remove_logo' => ['nullable', 'boolean'],
         ];

@@ -62,6 +62,8 @@ app/
   Enums/StockMovementType.php    # purchase / usage / consumption / wastage / adjustment
   Enums/AttendanceStatus.php     # present / late / half_day / absent / leave
   Enums/LoyaltyType.php          # earn / redeem / reverse / adjust
+  Enums/ReservationStatus.php    # booked / seated / cancelled / no_show
+  Enums/ReservationOccasion.php  # birthday / anniversary / business / family / other
   Services/SettingService.php    # cached restaurant settings
   Services/OrderService.php      # all order writes (transactions, totals, table status)
   Services/KitchenService.php    # KOT tickets + status flow
@@ -73,6 +75,7 @@ app/
   Services/InventoryService.php  # stock ledger, recipe auto-deduct, recipe sync
   Services/AttendanceService.php # clock in/out, manual marking, late/half day/overtime calc
   Services/CustomerService.php   # customer by phone, loyalty earn / redeem / reverse / adjust
+  Services/ReservationService.php # bookings: clash check, table availability, auto "Reserved", seat
   Support/helpers.php            # setting() global helper
   Http/Controllers/Admin/        # owner/admin controllers
   Http/Controllers/Auth/         # Breeze auth controllers
@@ -104,6 +107,8 @@ resources/views/
   staff/                         # staff list/form, shifts, attendance register, monthly report
   attendance/me.blade.php        # my attendance (all roles)
   customers/                     # customer list, profile (history + points), form
+  reservations/                  # day view of bookings, booking form (live table availability)
+routes/console.php               # reservations:sync command + scheduler (every 5 min)
   components/order-pos.blade.php # Alpine POS (menu + cart)
 routes/web.php, routes/auth.php
 tests/Feature/                   # feature tests
@@ -131,6 +136,7 @@ tests/Feature/                   # feature tests
 | attendances | One row per staff per day: shift snapshot (start/end), clock in/out, status, late/worked/overtime minutes, notes, marked_by | belongsTo users, shifts, users (marked_by) |
 | customers | Customer by 10 digit phone (unique): name, email, birthday, anniversary, address, notes, loyalty_points (balance) | hasMany orders, invoices, loyalty_transactions |
 | loyalty_transactions | Points ledger: type (earn/redeem/reverse/adjust), signed points, balance_after, notes | belongsTo customers, invoices (nullable), users (nullable) |
+| reservations | Table booking: RSV number, customer name/phone (+ customer_id), guests, reserved_at, duration, table (nullable), status, occasion, notes, order_id when seated, cancel info | belongsTo customers, restaurant_tables, orders, users (created_by) |
 | order_items | Order lines with name/price snapshot, qty, notes, kot_status + preparing_at/ready_at/served_at, batch (= KOT no.) | belongsTo orders, belongsTo menu_items |
 | password_reset_tokens, sessions, cache, jobs | Laravel framework tables | sessions.user_id → users |
 
@@ -180,7 +186,7 @@ Password for all demo users: **`password`**
 - ✅ Step 9: Inventory
 - ✅ Step 10: Staff (attendance, shifts)
 - ✅ Step 11: Customers + loyalty
-- ⏳ Step 12: Table reservation
+- ✅ Step 12: Table reservation
 - ⏳ Step 13: Reports
 - ⏳ Step 14: Dashboard
 - ⏳ Step 15: WhatsApp share + final testing + cleanup
@@ -853,3 +859,72 @@ Password for all demo users: **`password`**
   - Purana Settings test loyalty fields ke bina save karta tha → loyalty rules `sometimes|required` kiye (form hamesha bhejta hai; API/partial save me purani value rehti hai). `loyalty_enabled` sirf tab merge hota hai jab field aaye, warna program galti se off ho jaata.
   - Customers link add karne se top nav phir bhar gaya → Settings/Users ko user dropdown me shift kiya.
 - **Suggested commit:** `feat: step 11 - customers (phone lookup, history, favourites) + loyalty points (earn on paid, redeem on bill)`
+
+### Step 12: Table reservation
+- **Kya banaya:**
+  - **Reservations** (`/reservations?date=`): din ke hisaab se bookings, ghante ke groups me cards. Har card pe time, naam, phone (tap to call), booking no. (`RSV-261129-01`), guests, table, kab tak (end time), occasion (🎂 💍 💼 👨‍👩‍👧), notes, customer ke loyalty points. Status filter, search (naam/phone/RSV no.), din ke counts aur kul guests. Pichla/agla din buttons.
+  - **New booking:** phone daalte hi customer ka naam auto fill (Step 11 lookup). Date, arrival time, guests, duration (default settings se), table (ya "Assign later"), occasion, notes. Table list **live update** hoti hai: jo table us time pe booked hai ya guests ke liye chhoti hai, wo disable dikhti hai aur reason likha hota hai ("Booked 08:00 PM – 09:30 PM", "Only 2 seats").
+  - **Rules (server side bhi):** ek table pe overlapping booking nahi (back-to-back chalega), guests ≤ table seats, past time nahi, sirf opening/closing time ke beech, 90 din tak advance. Naya phone ho to customer ban jaata hai.
+  - **Auto "Reserved" table:** booking time se `hold` minutes pehle (demo 60) table floor pe khud **Reserved** ho jaati hai. Ye floor/reservations page khulne pe aur scheduler se har 5 minute chalta hai (`php artisan reservations:sync`). Booking cancel / no show / dusri table pe shift hone pe table wapas **Free** (agar koi aur booking ya running order na ho).
+  - **Floor view** pe har table pe aaj ki agli booking ka badge ("📅 08:00 PM · Rahul (4)"). Floor aur Reservations ab ek hi jagah pe tabs hain (nav me "Tables").
+  - **Seat:** booking pe **Seat** → order screen table, customer, guests pre-filled ke saath khulti hai (yellow "Seating reservation RSV-..." box). Order place hote hi booking **Seated** ho jaati hai, order se link hoti hai, table Occupied. Ek booking dobara seat nahi hoti.
+  - **Late / No show:** arrival + grace (demo 20 min) ke baad card laal border ke saath "Late by X min". Time nikal jaane pe **No show** button. **Cancel** reason ke saath.
+  - Order screen ki table list me bhi aane wali booking dikhti hai ("T3 (4 seats) · reserved 08:00 PM Rahul Sharma") taaki waiter galti se walk-in na bitha de.
+  - **Dashboard** pe "Today's reservations" card (Book + Seat buttons) — Owner, Manager, Waiter.
+  - Customer profile pe uski bookings.
+  - **Settings → Table reservations:** first booking time, last arrival time, default duration, kitne min pehle Reserved dikhana, kitne min baad late.
+  - Demo: aaj 8 PM (Rahul, T3, birthday), 9 PM (Priya, T1), kal 2 bookings, parson 1 bina table ke.
+- **Commands chalaye:**
+  ```bash
+  php artisan make:migration create_reservations_table
+  php artisan migrate
+  php artisan db:seed --class=SettingSeeder
+  php artisan db:seed --class=ReservationSeeder
+  php artisan reservations:sync
+  php artisan schedule:list
+  npm run build
+  php artisan test
+  ```
+  Production me scheduler ke liye cron: `* * * * * cd /path/to/app && php artisan schedule:run >> /dev/null 2>&1`
+- **Files bani/badli:**
+  - `database/migrations/2026_11_29_130000_create_reservations_table.php` (new)
+  - `app/Enums/ReservationStatus.php`, `app/Enums/ReservationOccasion.php`, `app/Models/Reservation.php` (new)
+  - `app/Models/RestaurantTable.php`, `app/Models/Customer.php` (reservations relation)
+  - `app/Services/ReservationService.php` (new), `app/Services/OrderService.php` (seat on order create)
+  - `app/Policies/ReservationPolicy.php` (new)
+  - `app/Http/Requests/Reservation/ReservationRequest.php`, `CancelReservationRequest.php` (new), `Order/StoreOrderRequest.php` (`reservation_id`), `UpdateSettingsRequest.php`
+  - `app/Http/Controllers/ReservationController.php` (new), `OrderController.php`, `RestaurantTableController.php`, `CustomerController.php`
+  - `resources/views/reservations/{index,form}.blade.php`, `tables/_tabs.blade.php`, `components/todays-reservations.blade.php` (new)
+  - `resources/views/tables/index.blade.php`, `orders/create.blade.php`, `customers/show.blade.php`, `dashboard.blade.php`, `settings/edit.blade.php`, `layouts/navigation.blade.php`
+  - `config/restaurant.php` (reservation defaults), `routes/web.php`, `routes/console.php`
+  - `database/seeders/ReservationSeeder.php` (new), `DatabaseSeeder.php`
+  - `tests/Feature/ReservationTest.php` (new)
+- **Database:**
+  - `reservations`: `reservation_number` (unique), `customer_id`, `customer_name`, `customer_phone`, `guests`, `reserved_at`, `duration_minutes`, `restaurant_table_id` (nullable), `status`, `occasion`, `notes`, `order_id`, `seated_at`, `cancelled_at`, `cancel_reason`, `created_by`. Index (`reserved_at`, `status`), (`restaurant_table_id`, `status`, `reserved_at`).
+  - Settings keys: `reservation_duration_minutes`, `reservation_hold_minutes`, `reservation_grace_minutes`, `reservation_open_time`, `reservation_close_time`.
+- **Routes:**
+  | Method | URL | Controller@method | Role |
+  |---|---|---|---|
+  | GET | `/reservations?date=&status=&search=` | `ReservationController@index` | Owner, Manager, Waiter |
+  | GET/POST | `/reservations/create`, `/reservations` | `@create`, `@store` | same |
+  | GET/PUT | `/reservations/{reservation}/edit`, `/reservations/{reservation}` | `@edit`, `@update` | same (only booked) |
+  | POST | `/reservations/{reservation}/cancel` | `@cancel` | same (reason required) |
+  | POST | `/reservations/{reservation}/no-show` | `@noShow` | same |
+  | GET | `/reservations/{reservation}/seat` | `@seat` → `/orders/create?reservation=` | same + `manage orders` |
+  | GET | `/reservations/availability?date=&time=&guests=&duration_minutes=&ignore=` (JSON) | `@availability` | same |
+  | POST | `/orders` (+ `reservation_id`) | `OrderController@store` | Owner, Manager, Waiter, Cashier |
+- **Validation (short):** phone `^[6-9][0-9]{9}$`; guests 1–50; date ≤ today + 90; time `HH:MM` between open/close and not past; duration 30–480; table active, seats ≥ guests, no overlap; occasion enum; notes max 255; cancel reason 3–255; `reservation_id` must be booked; settings: close time after open time.
+- **Kaise test kare:**
+  1. `waiter@restaurant.test` → Dashboard → "Today's reservations" me Rahul 8 PM, Priya 9 PM.
+  2. **Tables** → floor pe T3 aur T1 pe 📅 badge. **Reservations** tab → **New booking** → phone `9833333333` (Amit auto fill), 20:30, 4 guests → T3 disabled ("Booked 08:00 PM – 09:30 PM") → T4 select → Book table.
+  3. Same table + overlapping time dobara try → error. 5 guests T1 (2 seats) → error.
+  4. Booking time se 1 ghanta pehle floor pe table **Reserved** (scheduler/page load).
+  5. **Seat** → order screen pe customer + table bhara hua → item add → Place order → booking Seated, table Occupied, order customer se linked.
+  6. Doosri booking **Cancel** (reason) → table Free. Time nikalne ke baad **No show**.
+  7. Kitchen/Cashier → `/reservations` pe 403.
+  8. `php artisan test` → 109 tests pass.
+- **Problems aur fix:**
+  - Overlap check me `reserved_at + duration` SQL me MySQL aur SQLite (tests) me alag syntax chahiye → DB se candidate bookings (12 ghante ki window) laakar end time PHP me compare kiya, dono DB pe same result.
+  - Test me apostrophe ("Today's") HTML me `&#039;` escape hota hai → `assertSee()` escaping ke saath use kiya.
+  - Table pe naya status logic Step 4 ke manual "Reserved" ko overwrite na kare, isliye sync sirf Free → Reserved karta hai; Reserved → Free sirf booking cancel/no show/move pe aur sirf jab koi aur booking ya order na ho.
+- **Suggested commit:** `feat: step 12 - table reservations (booking with clash check, auto reserved status, seat to order, no show)`

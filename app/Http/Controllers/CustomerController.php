@@ -85,6 +85,7 @@ class CustomerController extends Controller
                 ->limit(5)
                 ->get(),
             'pointValue' => $this->customers->pointValue(),
+            'reservations' => $customer->reservations()->latest('reserved_at')->limit(10)->get(),
         ]);
     }
 

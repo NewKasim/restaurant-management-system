@@ -11,7 +11,9 @@ use App\Http\Requests\Order\StoreOrderRequest;
 use App\Models\MenuCategory;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Reservation;
 use App\Models\RestaurantTable;
+use App\Services\ReservationService;
 use App\Enums\KotStatus;
 use App\Services\KitchenService;
 use App\Services\OrderService;
@@ -62,12 +64,18 @@ class OrderController extends Controller
             }
         }
 
+        $reservation = $request->integer('reservation')
+            ? Reservation::booked()->find($request->integer('reservation'))
+            : null;
+
         return view('orders.create', [
+            'reservation' => $reservation,
+            'upcoming' => app(ReservationService::class)->nextByTable(),
             'menu' => $this->menuForPos(),
             'tables' => RestaurantTable::active()->where('status', '!=', TableStatus::Occupied)->ordered()->get(),
             'types' => OrderType::cases(),
             'selectedType' => $request->input('type', OrderType::DineIn->value),
-            'selectedTable' => $request->integer('table') ?: null,
+            'selectedTable' => $request->integer('table') ?: $reservation?->restaurant_table_id,
         ]);
     }
 

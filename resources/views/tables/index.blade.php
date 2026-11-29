@@ -10,6 +10,7 @@
 
     <div class="py-6">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+            @include('tables._tabs')
             <x-flash />
 
             {{-- Status summary (click to filter) --}}
@@ -52,6 +53,13 @@
                                 </div>
                                 @if ($table->status_changed_at && ! $table->isFree())
                                     <div class="text-[11px] opacity-75">{{ __('since') }} {{ $table->status_changed_at->diffForHumans(short: true) }}</div>
+                                @endif
+                                @if ($next = $upcoming->get($table->id))
+                                    @can('viewAny', App\Models\Reservation::class)
+                                        <a href="{{ route('reservations.index') }}" class="text-[11px] font-semibold text-yellow-800 bg-yellow-100 rounded px-1">📅 {{ $next->reserved_at->format('h:i A') }} · {{ \Illuminate\Support\Str::limit($next->customer_name, 12) }} ({{ $next->guests }})</a>
+                                    @else
+                                        <div class="text-[11px] font-semibold text-yellow-800">📅 {{ $next->reserved_at->format('h:i A') }}</div>
+                                    @endcan
                                 @endif
 
                                 @can('create', App\Models\Order::class)

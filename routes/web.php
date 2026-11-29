@@ -13,6 +13,7 @@ use App\Http\Controllers\Menu\MenuItemController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\RestaurantTableController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\Staff\AttendanceController;
@@ -98,6 +99,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('customers/lookup', [CustomerController::class, 'lookup'])->name('customers.lookup');
     Route::post('customers/{customer}/points', [CustomerController::class, 'adjustPoints'])->name('customers.points');
     Route::resource('customers', CustomerController::class);
+
+    // Table reservations (authorization via ReservationPolicy)
+    Route::get('reservations/availability', [ReservationController::class, 'availability'])->name('reservations.availability');
+    Route::post('reservations/{reservation}/cancel', [ReservationController::class, 'cancel'])->name('reservations.cancel');
+    Route::post('reservations/{reservation}/no-show', [ReservationController::class, 'noShow'])->name('reservations.no-show');
+    Route::get('reservations/{reservation}/seat', [ReservationController::class, 'seat'])->name('reservations.seat');
+    Route::resource('reservations', ReservationController::class)->except('destroy');
 
     // Staff, shifts, attendance register (authorization via UserPolicy / ShiftPolicy)
     Route::prefix('staff')->name('staff.')->group(function () {

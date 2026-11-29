@@ -75,4 +75,9 @@ class RestaurantTable extends Model
     {
         return $this->status === TableStatus::Free;
     }
+
+    public function reservations(): HasMany
+    {
+        return $this->hasMany(Reservation::class);
+    }
 }

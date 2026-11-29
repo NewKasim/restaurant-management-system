@@ -159,6 +159,38 @@
                     <p class="mt-3 text-xs text-gray-500">{{ __('Customer gets back') }} <b x-text="(per * val).toFixed(2) + '%'"></b> {{ __('of the bill as points. Points are earned when a bill is fully paid and used as a discount before GST.') }}</p>
                 </section>
 
+                {{-- Reservations --}}
+                <section class="bg-white shadow-sm sm:rounded-lg p-4 sm:p-6">
+                    <h3 class="font-semibold text-gray-800 mb-4">{{ __('Table reservations') }}</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <x-input-label for="reservation_open_time" :value="__('First booking time')" />
+                            <x-text-input id="reservation_open_time" name="reservation_open_time" type="time" class="mt-1 block w-full" :value="old('reservation_open_time', $settings['reservation_open_time'])" required />
+                            <x-input-error :messages="$errors->get('reservation_open_time')" class="mt-1" />
+                        </div>
+                        <div>
+                            <x-input-label for="reservation_close_time" :value="__('Last arrival time')" />
+                            <x-text-input id="reservation_close_time" name="reservation_close_time" type="time" class="mt-1 block w-full" :value="old('reservation_close_time', $settings['reservation_close_time'])" required />
+                            <x-input-error :messages="$errors->get('reservation_close_time')" class="mt-1" />
+                        </div>
+                        <div>
+                            <x-input-label for="reservation_duration_minutes" :value="__('Default booking duration (min)')" />
+                            <x-text-input id="reservation_duration_minutes" name="reservation_duration_minutes" type="number" class="mt-1 block w-full" :value="old('reservation_duration_minutes', $settings['reservation_duration_minutes'])" required />
+                            <x-input-error :messages="$errors->get('reservation_duration_minutes')" class="mt-1" />
+                        </div>
+                        <div>
+                            <x-input-label for="reservation_hold_minutes" :value="__('Show table "Reserved" before (min)')" />
+                            <x-text-input id="reservation_hold_minutes" name="reservation_hold_minutes" type="number" class="mt-1 block w-full" :value="old('reservation_hold_minutes', $settings['reservation_hold_minutes'])" required />
+                            <x-input-error :messages="$errors->get('reservation_hold_minutes')" class="mt-1" />
+                        </div>
+                        <div>
+                            <x-input-label for="reservation_grace_minutes" :value="__('Mark late after (min)')" />
+                            <x-text-input id="reservation_grace_minutes" name="reservation_grace_minutes" type="number" class="mt-1 block w-full" :value="old('reservation_grace_minutes', $settings['reservation_grace_minutes'])" required />
+                            <x-input-error :messages="$errors->get('reservation_grace_minutes')" class="mt-1" />
+                        </div>
+                    </div>
+                </section>
+
                 <div class="flex justify-end">
                     <x-primary-button class="w-full sm:w-auto justify-center">{{ __('Save settings') }}</x-primary-button>
                 </div>

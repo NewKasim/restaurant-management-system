@@ -24,6 +24,15 @@
                         </div>
                         <x-input-error :messages="$errors->get('type')" class="mt-1" />
 
+                        @if ($reservation)
+                            <input type="hidden" name="reservation_id" value="{{ $reservation->id }}">
+                            <div class="mt-3 rounded-md bg-yellow-50 p-2 text-sm text-yellow-900">
+                                📅 {{ __('Seating reservation') }} <b>{{ $reservation->reservation_number }}</b>: {{ $reservation->customer_name }} · {{ $reservation->guests }} {{ __('guests') }} · {{ $reservation->reserved_at->format('h:i A') }}
+                                @if ($reservation->occasion) · {{ $reservation->occasion->icon() }} {{ $reservation->occasion->label() }} @endif
+                            </div>
+                            <x-input-error :messages="$errors->get('reservation_id')" class="mt-1" />
+                        @endif
+
                         {{-- Dine-in --}}
                         <div x-show="type === 'dine_in'" class="grid grid-cols-3 gap-2 mt-3">
                             <div class="col-span-2">
@@ -34,7 +43,7 @@
                                         <optgroup label="{{ $area }}">
                                             @foreach ($areaTables as $table)
                                                 <option value="{{ $table->id }}" @selected(old('restaurant_table_id', $selectedTable) == $table->id)>
-                                                    {{ $table->number }} ({{ $table->capacity }} seats){{ $table->status->value === 'reserved' ? ' · reserved' : '' }}
+                                                    {{ $table->number }} ({{ $table->capacity }} seats){{ ($next = $upcoming->get($table->id)) && $next->id !== $reservation?->id ? ' · reserved '.$next->reserved_at->format('h:i A').' '.$next->customer_name : ($table->status->value === 'reserved' ? ' · reserved' : '') }}
                                                 </option>
                                             @endforeach
                                         </optgroup>
@@ -44,7 +53,7 @@
                             </div>
                             <div>
                                 <x-input-label for="guests" :value="__('Guests')" />
-                                <x-text-input id="guests" name="guests" type="number" min="1" max="50" class="mt-1 block w-full text-sm" :value="old('guests')" />
+                                <x-text-input id="guests" name="guests" type="number" min="1" max="50" class="mt-1 block w-full text-sm" :value="old('guests', $reservation?->guests)" />
                                 <x-input-error :messages="$errors->get('guests')" class="mt-1" />
                             </div>
                         </div>
@@ -53,12 +62,12 @@
                         <div class="grid grid-cols-2 gap-2 mt-3" x-data="customerLookup(@js(route('customers.lookup')))">
                             <div>
                                 <x-input-label for="customer_phone" :value="__('Customer phone')" />
-                                <x-text-input id="customer_phone" name="customer_phone" type="tel" maxlength="10" inputmode="numeric" class="mt-1 block w-full text-sm" :value="old('customer_phone')" x-ref="phone" @input.debounce.300ms="lookup()" />
+                                <x-text-input id="customer_phone" name="customer_phone" type="tel" maxlength="10" inputmode="numeric" class="mt-1 block w-full text-sm" :value="old('customer_phone', $reservation?->customer_phone)" x-ref="phone" @input.debounce.300ms="lookup()" />
                                 <x-input-error :messages="$errors->get('customer_phone')" class="mt-1" />
                             </div>
                             <div>
                                 <x-input-label for="customer_name" :value="__('Customer name')" />
-                                <x-text-input id="customer_name" name="customer_name" class="mt-1 block w-full text-sm" :value="old('customer_name')" x-ref="name" />
+                                <x-text-input id="customer_name" name="customer_name" class="mt-1 block w-full text-sm" :value="old('customer_name', $reservation?->customer_name)" x-ref="name" />
                                 <x-input-error :messages="$errors->get('customer_name')" class="mt-1" />
                             </div>
                             <p class="col-span-2 text-xs rounded bg-indigo-50 text-indigo-800 px-2 py-1" x-show="found" x-cloak>

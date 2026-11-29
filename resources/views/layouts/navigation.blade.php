@@ -55,7 +55,7 @@
                         </x-nav-link>
                     @endcan
                     @can('viewAny', App\Models\RestaurantTable::class)
-                        <x-nav-link :href="route('tables.index')" :active="request()->routeIs('tables.*')">
+                        <x-nav-link :href="route('tables.index')" :active="request()->routeIs('tables.*', 'reservations.*')">
                             {{ __('Tables') }}
                         </x-nav-link>
                     @endcan
@@ -172,7 +172,7 @@
                 </x-responsive-nav-link>
             @endcan
             @can('viewAny', App\Models\RestaurantTable::class)
-                <x-responsive-nav-link :href="route('tables.index')" :active="request()->routeIs('tables.*')">
+                <x-responsive-nav-link :href="route('tables.index')" :active="request()->routeIs('tables.*', 'reservations.*')">
                     {{ __('Tables') }}
                 </x-responsive-nav-link>
             @endcan
