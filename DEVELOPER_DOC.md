@@ -22,6 +22,7 @@ mysql -uroot -e "CREATE DATABASE restaurant_db CHARACTER SET utf8mb4 COLLATE utf
 
 # edit DB_* in .env, then:
 php artisan migrate --seed
+php artisan storage:link   # logo / image uploads
 npm install
 npm run build        # or: npm run dev (hot reload)
 php artisan serve    # http://127.0.0.1:8000
@@ -38,6 +39,8 @@ DB_PORT=3306
 DB_DATABASE=restaurant_db
 DB_USERNAME=restaurant
 DB_PASSWORD=secret
+
+FILESYSTEM_DISK=public
 ```
 
 Tests: `php artisan test` (uses in-memory SQLite, see `phpunit.xml`).
@@ -46,6 +49,8 @@ Tests: `php artisan test` (uses in-memory SQLite, see `phpunit.xml`).
 ```
 app/
   Enums/Role.php                 # role names + labels
+  Services/SettingService.php    # cached restaurant settings
+  Support/helpers.php            # setting() global helper
   Http/Controllers/Admin/        # owner/admin controllers
   Http/Controllers/Auth/         # Breeze auth controllers
   Http/Requests/                 # Form Requests (validation)
@@ -53,12 +58,14 @@ app/
   Policies/                      # authorization policies
 bootstrap/app.php                # middleware aliases (role, permission)
 config/permission.php            # Spatie config
+config/restaurant.php            # default (fallback) restaurant settings
 database/migrations/             # schema
 database/seeders/                # roles, permissions, demo users
 resources/views/
   admin/                         # admin screens
   components/                    # Blade components (role-badge, ...)
   layouts/                       # app/guest layouts + navigation
+  settings/                      # restaurant settings screen
 routes/web.php, routes/auth.php
 tests/Feature/                   # feature tests
 ```
@@ -70,6 +77,7 @@ tests/Feature/                   # feature tests
 | roles | owner, manager, waiter, kitchen, cashier | many-to-many permissions via `role_has_permissions` |
 | permissions | module level permissions (`manage menu`, `view kitchen`, ...) | roles, users |
 | model_has_roles / model_has_permissions / role_has_permissions | Spatie pivot tables | |
+| settings | Key/value restaurant settings (name, logo_path, gstin, gst_rate, ...) | standalone, read via `setting()` |
 | password_reset_tokens, sessions, cache, jobs | Laravel framework tables | sessions.user_id → users |
 
 ## Demo login credentials
@@ -103,7 +111,7 @@ Password for all demo users: **`password`**
 
 ## Progress checklist
 - ✅ Step 1: Project setup + Auth + Roles + seeders
-- ⏳ Step 2: Restaurant settings
+- ✅ Step 2: Restaurant settings
 - ⏳ Step 3: Menu
 - ⏳ Step 4: Tables
 - ⏳ Step 5: Orders
@@ -176,3 +184,56 @@ Password for all demo users: **`password`**
   - Breeze ka `RegistrationTest` registration band karne ke baad fail hota → test aur controller hataye, naya `test_public_registration_is_disabled` add kiya.
   - Default `/` route welcome page dikhata tha → login/dashboard redirect kiya, `ExampleTest` update kiya.
 - **Suggested commit:** `feat: step 1 - project setup, Breeze auth, Spatie roles and demo users`
+
+### Step 2: Restaurant settings
+- **Kya banaya:** Owner-only Settings screen: restaurant name, tagline, logo upload (preview + remove), phone, email, address/city/state/pincode, GSTIN (format validated), FSSAI no., GST %, service charge %, currency symbol, invoice prefix, invoice footer. Values ek key/value `settings` table me save hote hain aur cache hote hain (`SettingService`). `setting('key')` helper poore app me use hota hai: page title, navbar aur login page pe restaurant ka naam + logo ab settings se aata hai (Laravel logo hata diya). GST % ko CGST/SGST me aadha-aadha split karne ke helpers (`setting()->cgstRate()`, `sgstRate()`) Step 7 billing ke liye ready hain.
+- **Commands chalaye:**
+  ```bash
+  composer dump-autoload            # helpers.php autoload
+  php artisan storage:link
+  php artisan migrate
+  php artisan db:seed --class=SettingSeeder
+  npm run build
+  php artisan test
+  ```
+- **Files bani/badli:**
+  - `database/migrations/2026_11_29_030000_create_settings_table.php` (new)
+  - `app/Models/Setting.php` (new)
+  - `app/Services/SettingService.php` (new) — cached get/setMany, logoUrl, GST split
+  - `app/Support/helpers.php` (new) + `composer.json` (autoload files)
+  - `app/Providers/AppServiceProvider.php` (SettingService singleton)
+  - `config/restaurant.php` (new) — fallback defaults
+  - `app/Policies/SettingPolicy.php` (new)
+  - `app/Http/Requests/UpdateSettingsRequest.php` (new)
+  - `app/Http/Controllers/SettingController.php` (new)
+  - `database/seeders/SettingSeeder.php` (new), `database/seeders/DatabaseSeeder.php`
+  - `resources/views/settings/edit.blade.php` (new)
+  - `resources/views/components/application-logo.blade.php` (restaurant logo / initial badge)
+  - `resources/views/layouts/app.blade.php`, `guest.blade.php`, `navigation.blade.php` (name, logo, Settings link)
+  - `routes/web.php`
+  - `.env.example` (`FILESYSTEM_DISK=public`)
+  - `tests/Feature/SettingsTest.php` (new)
+- **Database:**
+  - `settings` table: `id`, `key` (unique), `value` (text, nullable), timestamps.
+  - Keys: `restaurant_name`, `tagline`, `logo_path`, `phone`, `email`, `address`, `city`, `state`, `pincode`, `gstin`, `fssai_number`, `gst_rate`, `service_charge_rate`, `currency_symbol`, `invoice_prefix`, `invoice_footer`.
+  - Logo file `storage/app/public/logos/` me save hota hai (public URL `/storage/logos/...`).
+- **Routes:**
+  | Method | URL | Controller@method | Role |
+  |---|---|---|---|
+  | GET | `/settings` | `SettingController@edit` | Owner (`manage settings`) |
+  | PUT | `/settings` | `SettingController@update` | Owner (`manage settings`) |
+- **Validation rules (short):** name required (max 100); phone 10 digit Indian mobile; pincode 6 digit; GSTIN 15 char regex `^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$` (lowercase auto uppercase); FSSAI 14 digit; GST 0–28%; service charge 0–20%; logo jpg/png/webp max 1 MB.
+- **Kaise test kare:**
+  1. `owner@restaurant.test` / `password` se login → top nav me **Settings**.
+  2. Logo choose karo (preview turant dikhega), GST % badlo (niche CGST + SGST split live dikhega), **Save settings** → "Settings saved successfully."
+  3. Navbar, browser tab title aur login page pe naya naam/logo dikhega.
+  4. Galat GSTIN (jaise `ABC`) ya 5 digit phone daalo → field ke niche error.
+  5. `manager@restaurant.test` se login → Settings link nahi, `/settings` pe **403**.
+  6. `php artisan test` → 33 tests pass.
+- **Problems aur fix:**
+  - Fresh install pe `migrate` se pehle `settings` table nahi hoti → `SettingService` me `Schema::hasTable` check, tab config defaults use hote hain.
+  - Settings har request pe DB se na padhe → `Cache::rememberForever` + save pe `Cache::forget`.
+  - Purana logo replace/remove hone pe disk pe pada rehta → controller me purani file delete.
+  - Laravel Boost install (repo CLAUDE.md me likha tha) is environment me allow nahi hua; app ke liye zaroori nahi, skip kiya.
+- **Suggested commit:** `feat: step 2 - restaurant settings (name, logo, GSTIN, address, tax)`
+

@@ -1,0 +1,27 @@
+<?php
+
+/*
+| Default restaurant settings. These are only fallbacks: the real values
+| live in the `settings` table and are edited from Settings screen.
+*/
+
+return [
+    'defaults' => [
+        'restaurant_name' => env('APP_NAME', 'My Restaurant'),
+        'tagline' => null,
+        'logo_path' => null,
+        'phone' => null,
+        'email' => null,
+        'address' => null,
+        'city' => null,
+        'state' => null,
+        'pincode' => null,
+        'gstin' => null,
+        'fssai_number' => null,
+        'gst_rate' => '5',            // total GST %, split equally into CGST + SGST
+        'service_charge_rate' => '0', // optional service charge %
+        'currency_symbol' => '₹',
+        'invoice_prefix' => 'INV',
+        'invoice_footer' => 'Thank you! Visit again.',
+    ],
+];
