@@ -8,6 +8,7 @@ use App\Http\Requests\Billing\VoidBillRequest;
 use App\Models\Invoice;
 use App\Models\Order;
 use App\Services\BillingService;
+use App\Services\CustomerService;
 use App\Support\AmountInWords;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
@@ -19,7 +20,7 @@ use Illuminate\View\View;
 
 class InvoiceController extends Controller
 {
-    public function __construct(protected BillingService $billing) {}
+    public function __construct(protected BillingService $billing, protected CustomerService $customers) {}
 
     /** Invoice register with filters. */
     public function index(Request $request): View
@@ -51,18 +52,25 @@ class InvoiceController extends Controller
     {
         Gate::authorize('bill', $order);
 
-        $order->load(['restaurantTable', 'activeItems']);
+        $order->load(['restaurantTable', 'activeItems', 'customer']);
+        $preview = $this->billing->calculate($order, ['split_mode' => 'none']);
 
         return view('invoices.create', [
             'order' => $order,
-            'preview' => $this->billing->calculate($order, ['split_mode' => 'none']),
+            'preview' => $preview,
+            'loyalty' => $this->loyaltyInfo($order, $order->customer_phone, $preview),
         ]);
     }
 
     /** Live preview (JSON) while cashier changes discount / split. */
     public function preview(GenerateBillRequest $request, Order $order): JsonResponse
     {
-        return response()->json(['bills' => $this->billing->calculate($order, $request->validated())]);
+        $bills = $this->billing->calculate($order, $request->validated());
+
+        return response()->json([
+            'bills' => $bills,
+            'loyalty' => $this->loyaltyInfo($order, $request->validated('customer_phone'), $bills),
+        ]);
     }
 
     public function store(GenerateBillRequest $request, Order $order): RedirectResponse
@@ -105,6 +113,32 @@ class InvoiceController extends Controller
         return Pdf::loadView('invoices.pdf', $this->invoiceData($invoice))
             ->setPaper('a4')
             ->download($invoice->fileName());
+    }
+
+    /**
+     * Customer + points shown on the billing screen.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function loyaltyInfo(Order $order, ?string $phone, array $bills): ?array
+    {
+        if (! $this->customers->enabled()) {
+            return null;
+        }
+        $customer = $this->customers->findByPhone($phone) ?? ($phone ? null : $order->customer);
+        if (! $customer) {
+            return null;
+        }
+        $bill = $bills[0];
+        $base = count($bills) === 1 ? (float) $bill['subtotal'] - (float) $bill['discount_amount'] : 0.0;
+
+        return [
+            'name' => $customer->name,
+            'points' => $customer->loyalty_points,
+            'max' => $base > 0 ? $this->customers->maxRedeemable($customer, $base) : 0,
+            'min' => $this->customers->minRedeem(),
+            'point_value' => $this->customers->pointValue(),
+        ];
     }
 
     /** @return array<string, mixed> */

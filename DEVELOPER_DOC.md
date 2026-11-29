@@ -61,6 +61,7 @@ app/
   Enums/StockUnit.php            # kg / g / l / ml / pcs / dozen / packet
   Enums/StockMovementType.php    # purchase / usage / consumption / wastage / adjustment
   Enums/AttendanceStatus.php     # present / late / half_day / absent / leave
+  Enums/LoyaltyType.php          # earn / redeem / reverse / adjust
   Services/SettingService.php    # cached restaurant settings
   Services/OrderService.php      # all order writes (transactions, totals, table status)
   Services/KitchenService.php    # KOT tickets + status flow
@@ -71,6 +72,7 @@ app/
   Services/UpiService.php        # UPI deep link + QR (SVG)
   Services/InventoryService.php  # stock ledger, recipe auto-deduct, recipe sync
   Services/AttendanceService.php # clock in/out, manual marking, late/half day/overtime calc
+  Services/CustomerService.php   # customer by phone, loyalty earn / redeem / reverse / adjust
   Support/helpers.php            # setting() global helper
   Http/Controllers/Admin/        # owner/admin controllers
   Http/Controllers/Auth/         # Breeze auth controllers
@@ -101,6 +103,7 @@ resources/views/
   menu/items/recipe.blade.php    # recipe editor (raw material per portion)
   staff/                         # staff list/form, shifts, attendance register, monthly report
   attendance/me.blade.php        # my attendance (all roles)
+  customers/                     # customer list, profile (history + points), form
   components/order-pos.blade.php # Alpine POS (menu + cart)
 routes/web.php, routes/auth.php
 tests/Feature/                   # feature tests
@@ -117,8 +120,8 @@ tests/Feature/                   # feature tests
 | menu_categories | Menu sections (Starters, Breads...) with display order and show/hide | hasMany menu_items |
 | menu_items | Dishes: price, food_type (veg/non_veg/egg), is_available, image, soft deletes | belongsTo menu_categories |
 | restaurant_tables | Dining tables: number, capacity, area, status (free/occupied/reserved), is_active | hasMany orders, hasOne openOrder |
-| orders | Order header: number, type, status, table, customer, subtotal | belongsTo restaurant_tables (nullable), belongsTo users (created_by), hasMany order_items |
-| invoices | GST tax invoice: FY-wise number, split no., seller snapshot, discount, service charge, CGST/SGST, round off, paid_amount, status (unpaid/partial/paid/void) | belongsTo orders, users (created_by, voided_by), hasMany invoice_items |
+| orders | Order header: number, type, status, table, customer name/phone + customer_id, subtotal | belongsTo customers (nullable), belongsTo restaurant_tables (nullable), belongsTo users (created_by), hasMany order_items |
+| invoices | GST tax invoice: FY-wise number, split no., seller snapshot, discount, loyalty points redeemed + loyalty discount, service charge, CGST/SGST, round off, paid_amount, status (unpaid/partial/paid/void) | belongsTo orders, customers (nullable), users (created_by, voided_by), hasMany invoice_items |
 | payments | Money received against a bill: method, amount, cash tendered/change, reference (UTR/card), void info | belongsTo invoices, users (received_by, voided_by) |
 | invoice_items | Invoice lines (name, qty — fractional for equal split, rate, amount) | belongsTo invoices, order_items (nullable) |
 | ingredients | Raw materials: name, unit, current_stock, min_stock (low level), cost_per_unit, supplier, is_active | hasMany stock_movements, belongsToMany menu_items |
@@ -126,6 +129,8 @@ tests/Feature/                   # feature tests
 | menu_item_ingredient | Recipe: quantity of a raw material per ONE portion | pivot menu_items ↔ ingredients |
 | shifts | Work shifts: start/end time (end ≤ start = night shift), grace minutes, half day minutes, is_active | hasMany users |
 | attendances | One row per staff per day: shift snapshot (start/end), clock in/out, status, late/worked/overtime minutes, notes, marked_by | belongsTo users, shifts, users (marked_by) |
+| customers | Customer by 10 digit phone (unique): name, email, birthday, anniversary, address, notes, loyalty_points (balance) | hasMany orders, invoices, loyalty_transactions |
+| loyalty_transactions | Points ledger: type (earn/redeem/reverse/adjust), signed points, balance_after, notes | belongsTo customers, invoices (nullable), users (nullable) |
 | order_items | Order lines with name/price snapshot, qty, notes, kot_status + preparing_at/ready_at/served_at, batch (= KOT no.) | belongsTo orders, belongsTo menu_items |
 | password_reset_tokens, sessions, cache, jobs | Laravel framework tables | sessions.user_id → users |
 
@@ -158,6 +163,7 @@ Password for all demo users: **`password`**
 | configure inventory | ✅ | ✅ | | | |
 | manage staff | ✅ | ✅ | | | |
 | manage customers | ✅ | ✅ | ✅ | | ✅ |
+| adjust loyalty | ✅ | ✅ | | | |
 | manage reservations | ✅ | ✅ | ✅ | | |
 | view reports | ✅ | ✅ | | | |
 | view dashboard | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -173,7 +179,7 @@ Password for all demo users: **`password`**
 - ✅ Step 8: Payments
 - ✅ Step 9: Inventory
 - ✅ Step 10: Staff (attendance, shifts)
-- ⏳ Step 11: Customers + loyalty
+- ✅ Step 11: Customers + loyalty
 - ⏳ Step 12: Table reservation
 - ⏳ Step 13: Reports
 - ⏳ Step 14: Dashboard
@@ -776,3 +782,74 @@ Password for all demo users: **`password`**
   - Tests (SQLite) me `date` cast `2026-11-19 00:00:00` save karta hai, isliye `firstOrNew(['date' => '2026-11-19'])` purana record nahi dhundh pa raha tha aur duplicate ban raha tha → `whereDate()` se dhundha.
   - "Staff" link add hone ke baad 1024–1280px pe top nav overflow ho raha tha → desktop nav `xl` breakpoint pe shift kiya.
 - **Suggested commit:** `feat: step 10 - staff (accounts, shifts, clock in/out, attendance register, monthly report)`
+
+### Step 11: Customers + loyalty points
+- **Kya banaya:**
+  - **Customers** (`/customers`): customer ki pehchaan **10 digit mobile** se hoti hai (unique). Naam, email, birthday, anniversary, address (delivery ke liye), notes/preferences (e.g. "Jain food"). List me search, sort (recent visit, most points, top spenders, most visits, name), aur summary (total customers, is mahine naye, kitne points baaki hain).
+  - **Customer profile:** points (₹ value ke saath), visits (completed orders), total spent (paid bills), average bill, **favourite items** (top 5), **order history** (bill links ke saath), **loyalty points history**. 7 din ke andar birthday/anniversary ho to 🎉 reminder dikhta hai (list, profile aur order screen pe).
+  - **Order screen pe phone lookup:** phone ke 10 digit daalte hi customer ka naam auto fill hota hai aur "⭐ points · visits · note" dikhta hai. Delivery me saved address bhi bhar jaata hai. Naya number ho to order ke saath customer khud ban jaata hai. Ab customer fields dine-in me bhi dikhte hain.
+  - Bill banate waqt bhi phone se customer link hota hai (naya ho to ban jaata hai). Order page pe customer ka naam profile ka link hai.
+  - **Loyalty points (sab settings se):**
+    - **Earn:** bill **poora paid** hone pe → `floor(bill total × points per ₹100 / 100)`. Demo: ₹100 pe 5 points.
+    - **Redeem:** billing screen pe customer ke points dikhte hain, "Use max" button. Points ka ₹ value **GST se pehle discount** ki tarah lagta hai (taxable value kam hoti hai). Rules: min points (demo 50), bill ka max % (demo 50%, normal discount ke baad), customer ke paas jitne points hain usse zyada nahi, aur sirf **single bill** pe (split bill pe nahi).
+    - **Bill void** → redeem kiye points wapas. **Payment void** (bill paid se unpaid/partial) → earn hue points wapas liye jaate hain (balance 0 se neeche nahi jaata).
+    - **Manual adjust** (+/−, reason zaroori): Owner, Manager (nayi permission `adjust loyalty`).
+    - Har change `loyalty_transactions` ledger me jaata hai; `customers.loyalty_points` = ledger ka total.
+  - Invoice (screen/PDF/80mm print) pe "Loyalty points (X pts) − ₹Y" line.
+  - **Settings → Customer loyalty points:** on/off, points per ₹100, 1 point ka ₹ value, min redeem points, max % of bill. Neeche live dikhata hai customer ko kitna % wapas milta hai.
+  - Customer delete sirf tab jab koi order/bill na ho (Owner, Manager).
+  - Top nav me **Customers** link. Nav me jagah ke liye **Settings** aur **Users** ab user menu (naam pe click) me chale gaye: "Restaurant settings", "Users & roles".
+  - Demo: 6 customers (Rahul 120 pts, Priya 60, Sneha 250 + 3 din me birthday, ...).
+- **Commands chalaye:**
+  ```bash
+  php artisan make:migration create_customers_tables
+  php artisan migrate
+  php artisan db:seed --class=RolesAndPermissionsSeeder
+  php artisan db:seed --class=SettingSeeder
+  php artisan db:seed --class=CustomerSeeder
+  npm run build
+  php artisan test
+  ```
+- **Files bani/badli:**
+  - `database/migrations/2026_11_29_120000_create_customers_tables.php` (new: `customers`, `loyalty_transactions`, `orders.customer_id`, `invoices.customer_id/loyalty_points_redeemed/loyalty_discount`)
+  - `app/Enums/LoyaltyType.php`, `app/Models/Customer.php`, `app/Models/LoyaltyTransaction.php`, `database/factories/CustomerFactory.php` (new)
+  - `app/Models/Order.php`, `app/Models/Invoice.php` (customer relation, new fields)
+  - `app/Services/CustomerService.php` (new), `BillingService.php` (redeem, customer link, void refund), `PaymentService.php` (earn sync), `OrderService.php` (customer link)
+  - `app/Policies/CustomerPolicy.php` (new)
+  - `app/Http/Requests/Customer/CustomerRequest.php`, `AdjustPointsRequest.php` (new), `Billing/GenerateBillRequest.php` (`redeem_points`), `UpdateSettingsRequest.php` (loyalty)
+  - `app/Http/Controllers/CustomerController.php` (new), `InvoiceController.php` (loyalty info in preview), `OrderController.php`
+  - `resources/views/customers/{index,form,show}.blade.php` (new)
+  - `resources/views/orders/create.blade.php` (phone lookup), `orders/show.blade.php`, `invoices/create.blade.php` (redeem box), `invoices/_document.blade.php`, `invoices/print.blade.php`, `settings/edit.blade.php`, `layouts/navigation.blade.php`
+  - `config/restaurant.php` (loyalty defaults), `database/seeders/CustomerSeeder.php` (new), `DatabaseSeeder.php`, `RolesAndPermissionsSeeder.php`, `routes/web.php`
+  - `tests/Feature/CustomerTest.php` (new)
+- **Database:**
+  - `customers`: `name`, `phone` (unique, 10), `email`, `birthday`, `anniversary`, `address`, `notes`, `loyalty_points`.
+  - `loyalty_transactions`: `customer_id`, `type`, `points` (signed), `balance_after`, `invoice_id`, `notes`, `user_id`. Index (`invoice_id`, `type`).
+  - `orders.customer_id`, `invoices.customer_id`, `invoices.loyalty_points_redeemed`, `invoices.loyalty_discount`.
+  - Settings keys: `loyalty_enabled`, `loyalty_points_per_100`, `loyalty_point_value`, `loyalty_min_redeem`, `loyalty_max_redeem_percent`.
+  - Permission: `adjust loyalty`.
+- **Routes:**
+  | Method | URL | Controller@method | Role |
+  |---|---|---|---|
+  | GET | `/customers?search=&sort=` | `CustomerController@index` | Owner, Manager, Waiter, Cashier |
+  | GET/POST | `/customers/create`, `/customers` | `@create`, `@store` | same |
+  | GET | `/customers/{customer}` | `@show` | same |
+  | GET/PUT | `/customers/{customer}/edit`, `/customers/{customer}` | `@edit`, `@update` | same |
+  | DELETE | `/customers/{customer}` | `@destroy` | Owner, Manager (no orders) |
+  | POST | `/customers/{customer}/points` | `@adjustPoints` | Owner, Manager |
+  | GET | `/customers/lookup?phone=` (JSON) | `@lookup` | anyone with `manage customers` or `manage orders` |
+  | POST | `/orders/{order}/bill` (+ `redeem_points`) | `InvoiceController@store` | Owner, Manager, Cashier |
+- **Validation (short):** phone `^[6-9][0-9]{9}$` unique; birthday < today; anniversary ≤ today; notes max 255; adjust points integer ≠ 0, reason 3–255; redeem points integer ≥ min, ≤ balance, ≤ max % of bill, single bill only; settings: points per 100 0–100, point value 0.01–100, max % 0–100.
+- **Kaise test kare:**
+  1. `waiter@restaurant.test` → New order → phone `9811111111` → "⭐ Rahul Sharma · 120 points" aur naam auto fill. Table + Butter Chicken → Place order.
+  2. `cashier@restaurant.test` → order → Generate bill → loyalty box me 120 points → **Use max** → preview me "Loyalty (120 pts) − ₹120", taxable ₹200, total ₹210 → Generate bill.
+  3. Pay ₹210 (UPI) → Customers → Rahul → points 0 + 10 earned = **10**. History me Redeem aur Earn.
+  4. Naye number se takeaway order → Customers list me naya customer.
+  5. `manager@restaurant.test` → Rahul → Adjust +50 "Birthday bonus" → 60. −500 try → error.
+  6. Owner → user menu → Restaurant settings → loyalty off → billing pe redeem error.
+  7. Kitchen → `/customers` pe 403.
+  8. `php artisan test` → 102 tests pass.
+- **Problems aur fix:**
+  - Purana Settings test loyalty fields ke bina save karta tha → loyalty rules `sometimes|required` kiye (form hamesha bhejta hai; API/partial save me purani value rehti hai). `loyalty_enabled` sirf tab merge hota hai jab field aaye, warna program galti se off ho jaata.
+  - Customers link add karne se top nav phir bhar gaya → Settings/Users ko user dropdown me shift kiya.
+- **Suggested commit:** `feat: step 11 - customers (phone lookup, history, favourites) + loyalty points (earn on paid, redeem on bill)`

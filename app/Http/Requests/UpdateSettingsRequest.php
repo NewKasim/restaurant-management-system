@@ -23,6 +23,9 @@ class UpdateSettingsRequest extends FormRequest
         $this->merge([
             'gstin' => $this->gstin ? strtoupper(trim($this->gstin)) : null,
         ]);
+        if ($this->has('loyalty_enabled')) {
+            $this->merge(['loyalty_enabled' => $this->boolean('loyalty_enabled') ? '1' : '0']);
+        }
     }
 
     /**
@@ -48,6 +51,11 @@ class UpdateSettingsRequest extends FormRequest
             'invoice_footer' => ['nullable', 'string', 'max:255'],
             'upi_id' => ['nullable', 'string', 'max:100', 'regex:'.self::UPI_REGEX],
             'upi_payee_name' => ['nullable', 'string', 'max:50'],
+            'loyalty_enabled' => ['sometimes', 'required', 'in:0,1'],
+            'loyalty_points_per_100' => ['sometimes', 'required', 'numeric', 'min:0', 'max:100'],
+            'loyalty_point_value' => ['sometimes', 'required', 'numeric', 'min:0.01', 'max:100'],
+            'loyalty_min_redeem' => ['sometimes', 'required', 'integer', 'min:0', 'max:100000'],
+            'loyalty_max_redeem_percent' => ['sometimes', 'required', 'numeric', 'min:0', 'max:100'],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:1024'],
             'remove_logo' => ['nullable', 'boolean'],
         ];

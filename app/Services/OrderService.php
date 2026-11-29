@@ -50,6 +50,7 @@ class OrderService
                 'guests' => $type === OrderType::DineIn ? ($data['guests'] ?? null) : null,
                 'customer_name' => $data['customer_name'] ?? null,
                 'customer_phone' => $data['customer_phone'] ?? null,
+                'customer_id' => app(CustomerService::class)->findOrCreate($data['customer_phone'] ?? null, $data['customer_name'] ?? null)?->id,
                 'delivery_address' => $type === OrderType::Delivery ? ($data['delivery_address'] ?? null) : null,
                 'notes' => $data['notes'] ?? null,
             ]);

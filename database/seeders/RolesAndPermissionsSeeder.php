@@ -31,6 +31,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'configure inventory',
         'manage staff',
         'manage customers',
+        'adjust loyalty',
         'manage reservations',
         'view reports',
         'view dashboard',
@@ -48,7 +49,7 @@ class RolesAndPermissionsSeeder extends Seeder
             RoleEnum::Manager->value => [
                 'manage menu', 'manage tables', 'configure tables', 'manage orders', 'cancel orders', 'view kitchen',
                 'manage billing', 'void invoices', 'manage payments', 'manage inventory', 'configure inventory', 'manage staff',
-                'manage customers', 'manage reservations', 'view reports', 'view dashboard',
+                'manage customers', 'adjust loyalty', 'manage reservations', 'view reports', 'view dashboard',
             ],
             RoleEnum::Waiter->value => [
                 'manage orders', 'manage tables', 'manage customers', 'manage reservations', 'view dashboard',

@@ -86,7 +86,7 @@ class OrderController extends Controller
     {
         Gate::authorize('view', $order);
 
-        $order->load(['restaurantTable', 'creator', 'activeInvoices', 'items' => fn ($q) => $q->orderBy('batch')->orderBy('id')]);
+        $order->load(['restaurantTable', 'creator', 'customer', 'activeInvoices', 'items' => fn ($q) => $q->orderBy('batch')->orderBy('id')]);
 
         return view('orders.show', ['order' => $order]);
     }

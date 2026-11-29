@@ -21,7 +21,7 @@
             @endif
 
             <form method="POST" action="{{ route('orders.bill.store', $order) }}"
-                  x-data="billing(@js(route('orders.bill.preview', $order)), @js($preview), @js($cur))"
+                  x-data="billing(@js(route('orders.bill.preview', $order)), @js($preview), @js($cur), @js($loyalty))"
                   @input.debounce.400ms="refresh()" @change="refresh()"
                   class="grid grid-cols-1 lg:grid-cols-5 gap-4">
                 @csrf
@@ -79,6 +79,22 @@
                         <x-text-input name="customer_name" class="block w-full text-sm" :value="old('customer_name', $order->customer_name)" placeholder="{{ __('Name') }}" />
                         <x-text-input name="customer_phone" type="tel" maxlength="10" class="block w-full text-sm" :value="old('customer_phone', $order->customer_phone)" placeholder="{{ __('Phone') }}" />
                         <x-text-input name="customer_gstin" maxlength="15" class="block w-full text-sm uppercase" :value="old('customer_gstin')" placeholder="{{ __('Customer GSTIN (B2B)') }}" />
+
+                        {{-- Loyalty points --}}
+                        <div x-show="loyalty" x-cloak class="rounded-md bg-indigo-50 p-3 text-sm space-y-2">
+                            <div class="flex justify-between">
+                                <span>⭐ <b x-text="loyalty?.name"></b></span>
+                                <span><b x-text="loyalty?.points"></b> {{ __('points') }}</span>
+                            </div>
+                            <template x-if="loyalty && loyalty.max > 0">
+                                <div class="flex items-center gap-2">
+                                    <x-text-input name="redeem_points" type="number" min="0" step="1" class="w-28 text-sm" :value="old('redeem_points')" placeholder="0" x-ref="redeem" />
+                                    <button type="button" class="text-xs text-indigo-700 underline" @click="$refs.redeem.value = loyalty.max; refresh()">{{ __('Use max') }} (<span x-text="loyalty.max"></span>)</button>
+                                </div>
+                            </template>
+                            <p class="text-xs text-gray-600" x-show="loyalty && loyalty.max === 0">{{ __('Not enough points to redeem on this bill (min') }} <span x-text="loyalty?.min"></span>).</p>
+                            <p class="text-xs text-gray-600" x-show="loyalty && loyalty.max > 0">1 {{ __('point') }} = <span x-text="money(loyalty?.point_value)"></span>. {{ __('Only on a single (not split) bill.') }}</p>
+                        </div>
                     </section>
                 </div>
 
@@ -102,6 +118,7 @@
                                 <dl class="space-y-1 border-t pt-2">
                                     <div class="flex justify-between"><dt>{{ __('Subtotal') }}</dt><dd x-text="money(bill.subtotal)"></dd></div>
                                     <div class="flex justify-between text-green-700" x-show="bill.discount_amount > 0"><dt>{{ __('Discount') }}</dt><dd x-text="'− ' + money(bill.discount_amount)"></dd></div>
+                                    <div class="flex justify-between text-indigo-700" x-show="bill.loyalty_discount > 0"><dt x-text="'Loyalty (' + bill.loyalty_points_redeemed + ' pts)'"></dt><dd x-text="'− ' + money(bill.loyalty_discount)"></dd></div>
                                     <div class="flex justify-between" x-show="bill.service_charge_amount > 0"><dt x-text="'Service charge (' + bill.service_charge_rate + '%)'"></dt><dd x-text="money(bill.service_charge_amount)"></dd></div>
                                     <div class="flex justify-between text-gray-500"><dt>{{ __('Taxable value') }}</dt><dd x-text="money(bill.taxable_amount)"></dd></div>
                                     <div class="flex justify-between"><dt x-text="'CGST @ ' + bill.cgst_rate + '%'"></dt><dd x-text="money(bill.cgst_amount)"></dd></div>
@@ -129,8 +146,9 @@
 
     @push('scripts')
         <script>
-            function billing(url, initial, currency) {
+            function billing(url, initial, currency, loyalty) {
                 return {
+                    loyalty: loyalty,
                     mode: @js(old('split_mode', 'none')),
                     bills: initial,
                     error: '',
@@ -145,7 +163,7 @@
                                 body: new FormData(this.$root),
                             });
                             const data = await res.json();
-                            if (res.ok) { this.bills = data.bills; this.error = ''; }
+                            if (res.ok) { this.bills = data.bills; this.loyalty = data.loyalty; this.error = ''; }
                             else { this.error = data.errors ? Object.values(data.errors).flat()[0] : (data.message || 'Error'); }
                         } catch (e) { this.error = 'Could not calculate. Check connection.'; }
                         this.loading = false;

@@ -50,17 +50,23 @@
                         </div>
 
                         {{-- Customer (optional for takeaway, required for delivery) --}}
-                        <div x-show="type !== 'dine_in'" x-cloak class="grid grid-cols-2 gap-2 mt-3">
+                        <div class="grid grid-cols-2 gap-2 mt-3" x-data="customerLookup(@js(route('customers.lookup')))">
                             <div>
-                                <x-input-label for="customer_name" :value="__('Customer name')" />
-                                <x-text-input id="customer_name" name="customer_name" class="mt-1 block w-full text-sm" :value="old('customer_name')" />
-                                <x-input-error :messages="$errors->get('customer_name')" class="mt-1" />
-                            </div>
-                            <div>
-                                <x-input-label for="customer_phone" :value="__('Phone')" />
-                                <x-text-input id="customer_phone" name="customer_phone" type="tel" maxlength="10" class="mt-1 block w-full text-sm" :value="old('customer_phone')" />
+                                <x-input-label for="customer_phone" :value="__('Customer phone')" />
+                                <x-text-input id="customer_phone" name="customer_phone" type="tel" maxlength="10" inputmode="numeric" class="mt-1 block w-full text-sm" :value="old('customer_phone')" x-ref="phone" @input.debounce.300ms="lookup()" />
                                 <x-input-error :messages="$errors->get('customer_phone')" class="mt-1" />
                             </div>
+                            <div>
+                                <x-input-label for="customer_name" :value="__('Customer name')" />
+                                <x-text-input id="customer_name" name="customer_name" class="mt-1 block w-full text-sm" :value="old('customer_name')" x-ref="name" />
+                                <x-input-error :messages="$errors->get('customer_name')" class="mt-1" />
+                            </div>
+                            <p class="col-span-2 text-xs rounded bg-indigo-50 text-indigo-800 px-2 py-1" x-show="found" x-cloak>
+                                ⭐ <span x-text="found?.name"></span> · <span x-text="found?.points"></span> {{ __('points') }} · <span x-text="found?.visits"></span> {{ __('visits') }}
+                                <span x-show="found?.occasion" class="font-semibold">· 🎉 <span x-text="found?.occasion"></span></span>
+                                <span x-show="found?.notes" class="block" x-text="'Note: ' + found?.notes"></span>
+                            </p>
+                            <p class="col-span-2 text-xs text-gray-500" x-show="isNew" x-cloak>{{ __('New customer. Will be saved with this order.') }}</p>
                             <div class="col-span-2" x-show="type === 'delivery'">
                                 <x-input-label for="delivery_address" :value="__('Delivery address *')" />
                                 <textarea id="delivery_address" name="delivery_address" rows="2" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm text-sm">{{ old('delivery_address') }}</textarea>
@@ -77,4 +83,29 @@
             </form>
         </div>
     </div>
+    @push('scripts')
+        <script>
+            function customerLookup(url) {
+                return {
+                    found: null,
+                    isNew: false,
+                    init() { if (this.$refs.phone.value) this.lookup(); },
+                    async lookup() {
+                        const phone = this.$refs.phone.value.replace(/\D/g, '');
+                        this.found = null; this.isNew = false;
+                        if (phone.length !== 10) return;
+                        try {
+                            const res = await fetch(url + '?phone=' + phone, { headers: { 'Accept': 'application/json' } });
+                            const data = await res.json();
+                            this.found = data.customer;
+                            this.isNew = !data.customer;
+                            if (data.customer && !this.$refs.name.value) this.$refs.name.value = data.customer.name;
+                            const addr = document.getElementById('delivery_address');
+                            if (data.customer?.address && addr && !addr.value) addr.value = data.customer.address;
+                        } catch (e) {}
+                    },
+                };
+            }
+        </script>
+    @endpush
 </x-app-layout>

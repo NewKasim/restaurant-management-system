@@ -18,7 +18,7 @@ use Illuminate\Validation\ValidationException;
  */
 class PaymentService
 {
-    public function __construct(protected OrderService $orders) {}
+    public function __construct(protected OrderService $orders, protected CustomerService $customers) {}
 
     /**
      * @param  array{method:string, amount:float|string, tendered_amount?:float|string|null, reference?:string|null, notes?:string|null}  $data
@@ -99,6 +99,8 @@ class PaymentService
             'status' => $fullyPaid ? InvoiceStatus::Paid : ($paid > 0 ? InvoiceStatus::Partial : InvoiceStatus::Unpaid),
             'paid_at' => $fullyPaid ? now() : null,
         ]);
+
+        $this->customers->syncEarn($invoice);
     }
 
     protected function completeOrderIfPaid(Order $order): void

@@ -126,6 +126,39 @@
                     </div>
                 </section>
 
+                {{-- Loyalty --}}
+                <section class="bg-white shadow-sm sm:rounded-lg p-4 sm:p-6" x-data="{ per: {{ (float) old('loyalty_points_per_100', $settings['loyalty_points_per_100']) }}, val: {{ (float) old('loyalty_point_value', $settings['loyalty_point_value']) }} }">
+                    <h3 class="font-semibold text-gray-800 mb-4">{{ __('Customer loyalty points') }}</h3>
+                    <label class="flex items-center gap-2 text-sm text-gray-700 mb-4">
+                        <input type="hidden" name="loyalty_enabled" value="0">
+                        <input type="checkbox" name="loyalty_enabled" value="1" class="rounded border-gray-300" @checked(old('loyalty_enabled', $settings['loyalty_enabled']))>
+                        {{ __('Loyalty program on') }}
+                    </label>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <x-input-label for="loyalty_points_per_100" :value="__('Points earned per ₹100 paid')" />
+                            <x-text-input id="loyalty_points_per_100" name="loyalty_points_per_100" type="number" step="0.01" min="0" class="mt-1 block w-full" :value="old('loyalty_points_per_100', $settings['loyalty_points_per_100'])" x-model.number="per" required />
+                            <x-input-error :messages="$errors->get('loyalty_points_per_100')" class="mt-1" />
+                        </div>
+                        <div>
+                            <x-input-label for="loyalty_point_value" :value="__('Value of 1 point (₹)')" />
+                            <x-text-input id="loyalty_point_value" name="loyalty_point_value" type="number" step="0.01" min="0.01" class="mt-1 block w-full" :value="old('loyalty_point_value', $settings['loyalty_point_value'])" x-model.number="val" required />
+                            <x-input-error :messages="$errors->get('loyalty_point_value')" class="mt-1" />
+                        </div>
+                        <div>
+                            <x-input-label for="loyalty_min_redeem" :value="__('Minimum points to redeem')" />
+                            <x-text-input id="loyalty_min_redeem" name="loyalty_min_redeem" type="number" min="0" class="mt-1 block w-full" :value="old('loyalty_min_redeem', $settings['loyalty_min_redeem'])" required />
+                            <x-input-error :messages="$errors->get('loyalty_min_redeem')" class="mt-1" />
+                        </div>
+                        <div>
+                            <x-input-label for="loyalty_max_redeem_percent" :value="__('Max % of bill payable by points')" />
+                            <x-text-input id="loyalty_max_redeem_percent" name="loyalty_max_redeem_percent" type="number" step="0.01" min="0" max="100" class="mt-1 block w-full" :value="old('loyalty_max_redeem_percent', $settings['loyalty_max_redeem_percent'])" required />
+                            <x-input-error :messages="$errors->get('loyalty_max_redeem_percent')" class="mt-1" />
+                        </div>
+                    </div>
+                    <p class="mt-3 text-xs text-gray-500">{{ __('Customer gets back') }} <b x-text="(per * val).toFixed(2) + '%'"></b> {{ __('of the bill as points. Points are earned when a bill is fully paid and used as a discount before GST.') }}</p>
+                </section>
+
                 <div class="flex justify-end">
                     <x-primary-button class="w-full sm:w-auto justify-center">{{ __('Save settings') }}</x-primary-button>
                 </div>

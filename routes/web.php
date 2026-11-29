@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\Inventory\IngredientController;
 use App\Http\Controllers\Inventory\RecipeController;
 use App\Http\Controllers\Inventory\StockMovementController;
@@ -92,6 +93,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('ingredients/{ingredient}/movements', [StockMovementController::class, 'store'])->name('movements.store');
         Route::get('movements', [StockMovementController::class, 'index'])->name('movements.index');
     });
+
+    // Customers + loyalty (authorization via CustomerPolicy)
+    Route::get('customers/lookup', [CustomerController::class, 'lookup'])->name('customers.lookup');
+    Route::post('customers/{customer}/points', [CustomerController::class, 'adjustPoints'])->name('customers.points');
+    Route::resource('customers', CustomerController::class);
 
     // Staff, shifts, attendance register (authorization via UserPolicy / ShiftPolicy)
     Route::prefix('staff')->name('staff.')->group(function () {

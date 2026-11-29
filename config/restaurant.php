@@ -25,5 +25,10 @@ return [
         'invoice_footer' => 'Thank you! Visit again.',
         'upi_id' => null,             // restaurant UPI VPA, e.g. spicegarden@okicici (for QR)
         'upi_payee_name' => null,     // name shown in UPI app (defaults to restaurant name)
+        'loyalty_enabled' => '1',
+        'loyalty_points_per_100' => '5',      // points earned per ₹100 of paid bill
+        'loyalty_point_value' => '1',         // ₹ value of 1 point when redeemed
+        'loyalty_min_redeem' => '50',         // minimum points to redeem at once
+        'loyalty_max_redeem_percent' => '50', // max % of bill (after discount) payable by points
     ],
 ];

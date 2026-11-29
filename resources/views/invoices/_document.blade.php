@@ -94,6 +94,9 @@
                     @if ((float) $invoice->discount_amount > 0)
                         <tr><td>Discount{{ $invoice->discount_type?->value === 'percent' ? ' ('.rtrim(rtrim(number_format($invoice->discount_value, 2), '0'), '.').'%)' : '' }}</td><td class="right">- {{ $m($invoice->discount_amount) }}</td></tr>
                     @endif
+                    @if ((float) $invoice->loyalty_discount > 0)
+                        <tr><td>Loyalty points ({{ $invoice->loyalty_points_redeemed }} pts)</td><td class="right">- {{ $m($invoice->loyalty_discount) }}</td></tr>
+                    @endif
                     @if ((float) $invoice->service_charge_amount > 0)
                         <tr><td>Service charge ({{ (float) $invoice->service_charge_rate }}%)</td><td class="right">{{ $m($invoice->service_charge_amount) }}</td></tr>
                     @endif

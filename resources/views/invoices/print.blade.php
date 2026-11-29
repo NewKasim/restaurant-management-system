@@ -46,6 +46,7 @@
     <table>
         <tr><td>Subtotal</td><td class="r">{{ $m($invoice->subtotal) }}</td></tr>
         @if ((float) $invoice->discount_amount > 0)<tr><td>Discount</td><td class="r">-{{ $m($invoice->discount_amount) }}</td></tr>@endif
+        @if ((float) $invoice->loyalty_discount > 0)<tr><td>Loyalty ({{ $invoice->loyalty_points_redeemed }} pts)</td><td class="r">-{{ $m($invoice->loyalty_discount) }}</td></tr>@endif
         @if ((float) $invoice->service_charge_amount > 0)<tr><td>Service charge</td><td class="r">{{ $m($invoice->service_charge_amount) }}</td></tr>@endif
         <tr><td>Taxable</td><td class="r">{{ $m($invoice->taxable_amount) }}</td></tr>
         <tr><td>CGST {{ (float) $invoice->cgst_rate }}%</td><td class="r">{{ $m($invoice->cgst_amount) }}</td></tr>

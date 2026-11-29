@@ -42,6 +42,7 @@ class GenerateBillRequest extends FormRequest
             'item_splits.*' => ['integer', 'min:1', 'max:20'],
             'customer_name' => ['nullable', 'string', 'max:100'],
             'customer_phone' => ['nullable', 'regex:/^[6-9][0-9]{9}$/'],
+            'redeem_points' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'customer_gstin' => ['nullable', 'size:15', 'regex:'.UpdateSettingsRequest::GSTIN_REGEX],
         ];
     }

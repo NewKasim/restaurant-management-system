@@ -16,6 +16,7 @@ class DatabaseSeeder extends Seeder
             TableSeeder::class,
             InventorySeeder::class,
             StaffSeeder::class,
+            CustomerSeeder::class,
         ]);
     }
 }

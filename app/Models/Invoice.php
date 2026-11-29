@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'invoice_number', 'financial_year', 'sequence', 'order_id', 'split_no', 'split_count', 'status',
-    'seller', 'customer_name', 'customer_phone', 'customer_gstin',
+    'seller', 'customer_name', 'customer_phone', 'customer_id', 'loyalty_points_redeemed', 'loyalty_discount', 'customer_gstin',
     'subtotal', 'discount_type', 'discount_value', 'discount_amount',
     'service_charge_rate', 'service_charge_amount', 'taxable_amount',
     'cgst_rate', 'cgst_amount', 'sgst_rate', 'sgst_amount', 'round_off', 'grand_total',
@@ -32,6 +32,8 @@ class Invoice extends Model
             'subtotal' => 'decimal:2',
             'discount_value' => 'decimal:2',
             'discount_amount' => 'decimal:2',
+            'loyalty_points_redeemed' => 'integer',
+            'loyalty_discount' => 'decimal:2',
             'service_charge_rate' => 'decimal:2',
             'service_charge_amount' => 'decimal:2',
             'taxable_amount' => 'decimal:2',
@@ -106,5 +108,10 @@ class Invoice extends Model
     public function fileName(): string
     {
         return str_replace('/', '-', $this->invoice_number).'.pdf';
+    }
+
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
     }
 }

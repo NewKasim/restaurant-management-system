@@ -23,7 +23,7 @@ use Illuminate\Validation\ValidationException;
  */
 class BillingService
 {
-    public function __construct(protected SettingService $settings) {}
+    public function __construct(protected SettingService $settings, protected CustomerService $customers) {}
 
     /**
      * Calculate bills without saving (used for preview and for generate()).
@@ -58,6 +58,22 @@ class BillingService
             throw ValidationException::withMessages(['discount_value' => 'Discount cannot be more than the bill amount.']);
         }
 
+        // Loyalty redemption: only on a single (non split) bill, as a rupee discount before GST
+        $redeemPoints = (int) ($options['redeem_points'] ?? 0);
+        $loyaltyDiscount = 0.0;
+        if ($redeemPoints > 0) {
+            if (($options['split_mode'] ?? 'none') !== 'none') {
+                throw ValidationException::withMessages(['redeem_points' => 'Points can be redeemed only when the bill is not split.']);
+            }
+            $customer = $this->customers->findByPhone($options['customer_phone'] ?? null) ?? $order->customer;
+            $afterDiscount = $orderSubtotal - match ($discountType) {
+                DiscountType::Percent => round($orderSubtotal * $discountValue / 100, 2),
+                DiscountType::Flat => $discountValue,
+                null => 0.0,
+            };
+            $loyaltyDiscount = $this->customers->redemptionValue($customer, $redeemPoints, $afterDiscount);
+        }
+
         $serviceRate = ($options['apply_service_charge'] ?? false) ? (float) $this->settings->get('service_charge_rate', 0) : 0.0;
         $cgstRate = $this->settings->cgstRate();
         $sgstRate = $this->settings->sgstRate();
@@ -79,8 +95,10 @@ class BillingService
             $discount = min($discount, $subtotal);
             $flatLeft -= $discount;
 
-            $service = round(($subtotal - $discount) * $serviceRate / 100, 2);
-            $taxable = round($subtotal - $discount + $service, 2);
+            $loyalty = $count === 1 ? min($loyaltyDiscount, $subtotal - $discount) : 0.0;
+
+            $service = round(($subtotal - $discount - $loyalty) * $serviceRate / 100, 2);
+            $taxable = round($subtotal - $discount - $loyalty + $service, 2);
             $cgst = round($taxable * $cgstRate / 100, 2);
             $sgst = round($taxable * $sgstRate / 100, 2);
             $total = round($taxable + $cgst + $sgst, 2);
@@ -94,6 +112,8 @@ class BillingService
                 'discount_type' => $discountType?->value,
                 'discount_value' => $discountValue,
                 'discount_amount' => $discount,
+                'loyalty_points_redeemed' => $loyalty > 0 ? $redeemPoints : 0,
+                'loyalty_discount' => $loyalty,
                 'service_charge_rate' => $serviceRate,
                 'service_charge_amount' => $service,
                 'taxable_amount' => $taxable,
@@ -125,6 +145,15 @@ class BillingService
             }
 
             $bills = $this->calculate($order, $options);
+
+            // Link the bill to a customer (created on first visit) for history + loyalty
+            $customer = $this->customers->findOrCreate(
+                $options['customer_phone'] ?? $order->customer_phone,
+                $options['customer_name'] ?? $order->customer_name,
+            ) ?? $order->customer;
+            if ($customer && $order->customer_id !== $customer->id) {
+                $order->customer_id = $customer->id;
+            }
             $fy = $this->financialYear(now());
             $seller = $this->sellerSnapshot();
             $invoices = collect();
@@ -143,14 +172,17 @@ class BillingService
                     'customer_name' => $options['customer_name'] ?? $order->customer_name,
                     'customer_phone' => $options['customer_phone'] ?? $order->customer_phone,
                     'customer_gstin' => $options['customer_gstin'] ?? null,
+                    'customer_id' => $customer?->id,
                     'created_by' => $user->id,
                 ]);
 
                 $invoice->items()->createMany($bill['lines']);
+                $this->customers->redeem($invoice, $user);
                 $invoices->push($invoice);
             }
 
-            $order->update(['status' => OrderStatus::Billed]);
+            $order->status = OrderStatus::Billed;
+            $order->save();
 
             return $invoices;
         });
@@ -178,6 +210,10 @@ class BillingService
                 'voided_by' => $user->id,
                 'void_reason' => $reason,
             ]);
+
+            foreach ($invoices as $invoice) {
+                $this->customers->refundRedeem($invoice, $user);
+            }
 
             $order->update(['status' => OrderStatus::Open]);
         });

@@ -88,7 +88,13 @@
                             <div><span class="text-gray-500">{{ __('Table') }}:</span> {{ $order->restaurantTable->number }} ({{ $order->restaurantTable->area }})</div>
                         @endif
                         @if ($order->guests)<div><span class="text-gray-500">{{ __('Guests') }}:</span> {{ $order->guests }}</div>@endif
-                        @if ($order->customer_name)<div><span class="text-gray-500">{{ __('Customer') }}:</span> {{ $order->customer_name }}</div>@endif
+                        @if ($order->customer_name)<div><span class="text-gray-500">{{ __('Customer') }}:</span>
+                            @if ($order->customer && auth()->user()->can('view', $order->customer))
+                                <a href="{{ route('customers.show', $order->customer) }}" class="text-indigo-700">{{ $order->customer_name }}</a> <span class="text-xs text-indigo-700">⭐ {{ $order->customer->loyalty_points }}</span>
+                            @else
+                                {{ $order->customer_name }}
+                            @endif
+                        </div>@endif
                         @if ($order->customer_phone)<div><span class="text-gray-500">{{ __('Phone') }}:</span> <a href="tel:{{ $order->customer_phone }}" class="text-indigo-700">{{ $order->customer_phone }}</a></div>@endif
                         @if ($order->delivery_address)<div><span class="text-gray-500">{{ __('Address') }}:</span> {{ $order->delivery_address }}</div>@endif
                         @if ($order->notes)<div><span class="text-gray-500">{{ __('Note') }}:</span> {{ $order->notes }}</div>@endif

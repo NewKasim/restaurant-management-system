@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'order_number', 'type', 'status', 'restaurant_table_id', 'created_by', 'guests',
-    'customer_name', 'customer_phone', 'delivery_address', 'notes', 'subtotal',
+    'customer_name', 'customer_phone', 'customer_id', 'delivery_address', 'notes', 'subtotal',
     'completed_at', 'cancelled_at', 'cancel_reason',
 ])]
 class Order extends Model
@@ -128,5 +128,10 @@ class Order extends Model
             OrderType::DineIn => 'Table '.($this->restaurantTable?->number ?? '-'),
             default => $this->customer_name ?: $this->type->label(),
         };
+    }
+
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
     }
 }

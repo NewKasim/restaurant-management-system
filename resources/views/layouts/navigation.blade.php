@@ -36,6 +36,11 @@
                             {{ __('Kitchen') }}
                         </x-nav-link>
                     @endcan
+                    @can('viewAny', App\Models\Customer::class)
+                        <x-nav-link :href="route('customers.index')" :active="request()->routeIs('customers.*')">
+                            {{ __('Customers') }}
+                        </x-nav-link>
+                    @endcan
                     @can('viewAny', App\Models\Ingredient::class)
                         <x-nav-link :href="route('inventory.ingredients.index')" :active="request()->routeIs('inventory.*')">
                             {{ __('Inventory') }}
@@ -57,16 +62,6 @@
                     @can('viewAny', App\Models\MenuItem::class)
                         <x-nav-link :href="route('menu.items.index')" :active="request()->routeIs('menu.*')">
                             {{ __('Menu') }}
-                        </x-nav-link>
-                    @endcan
-                    @can('manage settings')
-                        <x-nav-link :href="route('settings.edit')" :active="request()->routeIs('settings.*')">
-                            {{ __('Settings') }}
-                        </x-nav-link>
-                    @endcan
-                    @can('manage users')
-                        <x-nav-link :href="route('admin.users.index')" :active="request()->routeIs('admin.users.*')">
-                            {{ __('Users') }}
                         </x-nav-link>
                     @endcan
                 </div>
@@ -95,6 +90,16 @@
                         <x-dropdown-link :href="route('my-attendance.index')">
                             {{ __('My attendance') }}
                         </x-dropdown-link>
+                        @can('manage settings')
+                            <x-dropdown-link :href="route('settings.edit')">
+                                {{ __('Restaurant settings') }}
+                            </x-dropdown-link>
+                        @endcan
+                        @can('manage users')
+                            <x-dropdown-link :href="route('admin.users.index')">
+                                {{ __('Users & roles') }}
+                            </x-dropdown-link>
+                        @endcan
 
                         <!-- Authentication -->
                         <form method="POST" action="{{ route('logout') }}">
@@ -146,6 +151,11 @@
             @can('view-kitchen')
                 <x-responsive-nav-link :href="route('kitchen.index')" :active="request()->routeIs('kitchen.*')">
                     {{ __('Kitchen') }}
+                </x-responsive-nav-link>
+            @endcan
+            @can('viewAny', App\Models\Customer::class)
+                <x-responsive-nav-link :href="route('customers.index')" :active="request()->routeIs('customers.*')">
+                    {{ __('Customers') }}
                 </x-responsive-nav-link>
             @endcan
             @can('viewAny', App\Models\Ingredient::class)
