@@ -16,6 +16,11 @@
                     <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                         {{ __('Dashboard') }}
                     </x-nav-link>
+                    @can('viewAny', App\Models\MenuItem::class)
+                        <x-nav-link :href="route('menu.items.index')" :active="request()->routeIs('menu.*')">
+                            {{ __('Menu') }}
+                        </x-nav-link>
+                    @endcan
                     @can('manage settings')
                         <x-nav-link :href="route('settings.edit')" :active="request()->routeIs('settings.*')">
                             {{ __('Settings') }}
@@ -82,6 +87,11 @@
             <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                 {{ __('Dashboard') }}
             </x-responsive-nav-link>
+            @can('viewAny', App\Models\MenuItem::class)
+                <x-responsive-nav-link :href="route('menu.items.index')" :active="request()->routeIs('menu.*')">
+                    {{ __('Menu') }}
+                </x-responsive-nav-link>
+            @endcan
             @can('manage settings')
                 <x-responsive-nav-link :href="route('settings.edit')" :active="request()->routeIs('settings.*')">
                     {{ __('Settings') }}

@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Menu\MenuCategoryController;
+use App\Http\Controllers\Menu\MenuItemController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SettingController;
 use Illuminate\Support\Facades\Route;
@@ -23,6 +25,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('permission:manage settings')->group(function () {
         Route::get('/settings', [SettingController::class, 'edit'])->name('settings.edit');
         Route::put('/settings', [SettingController::class, 'update'])->name('settings.update');
+    });
+
+    // Menu (authorization handled by MenuCategoryPolicy / MenuItemPolicy)
+    Route::prefix('menu')->name('menu.')->group(function () {
+        Route::resource('categories', MenuCategoryController::class)->except('show');
+        Route::resource('items', MenuItemController::class)->except('show');
+        Route::patch('items/{item}/availability', [MenuItemController::class, 'toggleAvailability'])
+            ->name('items.availability');
     });
 });
 

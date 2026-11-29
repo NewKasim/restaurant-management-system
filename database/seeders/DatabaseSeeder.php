@@ -12,6 +12,7 @@ class DatabaseSeeder extends Seeder
             RolesAndPermissionsSeeder::class,
             DemoUserSeeder::class,
             SettingSeeder::class,
+            MenuSeeder::class,
         ]);
     }
 }

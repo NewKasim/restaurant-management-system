@@ -49,10 +49,12 @@ Tests: `php artisan test` (uses in-memory SQLite, see `phpunit.xml`).
 ```
 app/
   Enums/Role.php                 # role names + labels
+  Enums/FoodType.php             # veg / non_veg / egg
   Services/SettingService.php    # cached restaurant settings
   Support/helpers.php            # setting() global helper
   Http/Controllers/Admin/        # owner/admin controllers
   Http/Controllers/Auth/         # Breeze auth controllers
+  Http/Controllers/Menu/         # menu categories + items
   Http/Requests/                 # Form Requests (validation)
   Models/                        # Eloquent models
   Policies/                      # authorization policies
@@ -66,6 +68,7 @@ resources/views/
   components/                    # Blade components (role-badge, ...)
   layouts/                       # app/guest layouts + navigation
   settings/                      # restaurant settings screen
+  menu/                          # menu categories + items screens
 routes/web.php, routes/auth.php
 tests/Feature/                   # feature tests
 ```
@@ -78,6 +81,8 @@ tests/Feature/                   # feature tests
 | permissions | module level permissions (`manage menu`, `view kitchen`, ...) | roles, users |
 | model_has_roles / model_has_permissions / role_has_permissions | Spatie pivot tables | |
 | settings | Key/value restaurant settings (name, logo_path, gstin, gst_rate, ...) | standalone, read via `setting()` |
+| menu_categories | Menu sections (Starters, Breads...) with display order and show/hide | hasMany menu_items |
+| menu_items | Dishes: price, food_type (veg/non_veg/egg), is_available, image, soft deletes | belongsTo menu_categories |
 | password_reset_tokens, sessions, cache, jobs | Laravel framework tables | sessions.user_id → users |
 
 ## Demo login credentials
@@ -112,7 +117,7 @@ Password for all demo users: **`password`**
 ## Progress checklist
 - ✅ Step 1: Project setup + Auth + Roles + seeders
 - ✅ Step 2: Restaurant settings
-- ⏳ Step 3: Menu
+- ✅ Step 3: Menu
 - ⏳ Step 4: Tables
 - ⏳ Step 5: Orders
 - ⏳ Step 6: KOT / Kitchen screen
@@ -236,4 +241,58 @@ Password for all demo users: **`password`**
   - Purana logo replace/remove hone pe disk pe pada rehta → controller me purani file delete.
   - Laravel Boost install (repo CLAUDE.md me likha tha) is environment me allow nahi hua; app ke liye zaroori nahi, skip kiya.
 - **Suggested commit:** `feat: step 2 - restaurant settings (name, logo, GSTIN, address, tax)`
+
+### Step 3: Menu
+- **Kya banaya:** Menu module. **Categories**: add/edit/delete, display order, show/hide. Jis category me items hain wo delete nahi hoti. **Items**: name, category, price, food type (Veg / Non-Veg / Egg, Indian green/red dot symbol ke saath), description, display order, image upload (preview/remove), "Available" toggle. Items list me card grid hai aur search, category, veg/non-veg aur availability ke filters hain. Item delete karne par soft delete hota hai, taaki purane orders/bills me item ka naam bacha rahe. Kitchen (Chef) menu dekh sakta hai aur item available/unavailable kar sakta hai, lekin edit ya delete nahi kar sakta. Price ke saath currency symbol settings se aata hai. Demo data me 6 categories aur 26 Indian dishes hain.
+- **Commands chalaye:**
+  ```bash
+  php artisan migrate
+  php artisan db:seed --class=MenuSeeder
+  npm run build
+  php artisan test
+  ```
+- **Files bani/badli:**
+  - `database/migrations/2026_11_29_040000_create_menu_categories_table.php` (new)
+  - `database/migrations/2026_11_29_040100_create_menu_items_table.php` (new)
+  - `app/Enums/FoodType.php` (new)
+  - `app/Models/MenuCategory.php`, `app/Models/MenuItem.php` (new)
+  - `database/factories/MenuCategoryFactory.php`, `MenuItemFactory.php` (new)
+  - `app/Policies/MenuCategoryPolicy.php`, `app/Policies/MenuItemPolicy.php` (new)
+  - `app/Http/Requests/Menu/MenuCategoryRequest.php`, `MenuItemRequest.php` (new)
+  - `app/Http/Controllers/Menu/MenuCategoryController.php`, `MenuItemController.php` (new)
+  - `database/seeders/MenuSeeder.php` (new), `database/seeders/DatabaseSeeder.php`
+  - `resources/views/menu/_tabs.blade.php`, `menu/categories/index.blade.php`, `menu/categories/form.blade.php`, `menu/items/index.blade.php`, `menu/items/form.blade.php` (new)
+  - `resources/views/components/flash.blade.php`, `components/food-type-icon.blade.php` (new)
+  - `resources/views/layouts/navigation.blade.php` (Menu link)
+  - `routes/web.php`
+  - `tests/Feature/MenuTest.php` (new)
+- **Database:**
+  - `menu_categories`: `name` (unique), `description`, `sort_order`, `is_active` (menu pe dikhe ya nahi).
+  - `menu_items`: `menu_category_id` (FK, restrict delete), `name` (unique per category), `description`, `price` decimal(10,2), `food_type` enum(veg, non_veg, egg), `is_available`, `image_path`, `sort_order`, `deleted_at` (soft delete). Index on (`is_available`, `food_type`).
+  - Images `storage/app/public/menu/` me save hoti hain.
+- **Routes:**
+  | Method | URL | Controller@method | Role |
+  |---|---|---|---|
+  | GET | `/menu/items` | `Menu\MenuItemController@index` | Owner, Manager, Kitchen |
+  | GET/POST | `/menu/items/create`, `/menu/items` | `@create` / `@store` | Owner, Manager |
+  | GET/PUT | `/menu/items/{item}/edit`, `/menu/items/{item}` | `@edit` / `@update` | Owner, Manager |
+  | DELETE | `/menu/items/{item}` | `@destroy` (soft delete) | Owner, Manager |
+  | PATCH | `/menu/items/{item}/availability` | `@toggleAvailability` | Owner, Manager, Kitchen |
+  | GET | `/menu/categories` | `Menu\MenuCategoryController@index` | Owner, Manager |
+  | GET/POST | `/menu/categories/create`, `/menu/categories` | `@create` / `@store` | Owner, Manager |
+  | GET/PUT | `/menu/categories/{category}/edit`, `/menu/categories/{category}` | `@edit` / `@update` | Owner, Manager |
+  | DELETE | `/menu/categories/{category}` | `@destroy` (only if empty) | Owner, Manager |
+- **Validation (short):** item name required, max 150, unique per category; price 0–99999.99 (2 decimals); food_type veg/non_veg/egg; image jpg/png/webp max 2 MB. Category name required, unique, max 100.
+- **Kaise test kare:**
+  1. `manager@restaurant.test` / `password` → nav me **Menu** → 26 items dikhenge. Filter me "Veg" + search "Paneer" try karo.
+  2. **+ Add item** → naam, category, price, Veg/Non-Veg, image daalo → Save → card pe image ke saath dikhega.
+  3. Card pe toggle dabao → item grey ho jayega ("Unavailable").
+  4. **Categories** tab → "Starters" ka Delete button disabled hai (items hain). Nayi category banao aur delete karo, ye ho jayega.
+  5. `kitchen@restaurant.test` → Menu dikhega, sirf toggle chalega (Edit/Delete/Add nahi). `waiter@restaurant.test` → `/menu/items` pe 403.
+  6. `php artisan test` → 40 tests pass.
+- **Problems aur fix:**
+  - Items list ko category order se sort karne ke liye `menu_categories` join kiya, to filter me `name` column ambiguous ho gaya → `MenuItem::scopeFilter` me columns ko `qualifyColumn()` se qualify kiya.
+  - Unchecked checkbox request me aata hi nahi → hidden `0` input + `prepareForValidation()` me `boolean()`.
+  - Soft deleted items bhi FK ki wajah se category delete rokte hain → policy `withTrashed()` se check karti hai aur user ko clear error message milta hai.
+- **Suggested commit:** `feat: step 3 - menu categories and items with veg/non-veg, availability and images`
 
