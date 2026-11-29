@@ -32,6 +32,7 @@ php artisan serve    # http://127.0.0.1:8000
 ```env
 APP_NAME="Restaurant Management System"
 APP_URL=http://localhost:8000
+APP_TIMEZONE=Asia/Kolkata
 
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
@@ -56,12 +57,15 @@ app/
   Enums/KotStatus.php            # pending / preparing / ready / served
   Enums/InvoiceStatus.php        # unpaid / paid / void
   Enums/DiscountType.php         # percent / flat
+  Enums/PaymentMethod.php        # cash / upi / card
   Services/SettingService.php    # cached restaurant settings
   Services/OrderService.php      # all order writes (transactions, totals, table status)
   Services/KitchenService.php    # KOT tickets + status flow
   Support/Kot.php                # KOT read model (order + batch)
   Services/BillingService.php    # GST calculation, split, invoice numbering, void
   Support/AmountInWords.php      # Indian amount in words (Lakh/Crore)
+  Services/PaymentService.php    # payments, partial/mixed, auto-complete order
+  Services/UpiService.php        # UPI deep link + QR (SVG)
   Support/helpers.php            # setting() global helper
   Http/Controllers/Admin/        # owner/admin controllers
   Http/Controllers/Auth/         # Breeze auth controllers
@@ -84,6 +88,7 @@ resources/views/
   orders/                        # orders list, POS create, add items, order detail
   kitchen/                       # kitchen board, ticket card, KOT print
   invoices/                      # billing screen, invoice view, 80mm print, PDF, register
+  payments/                      # pay screen (cash/UPI QR/card), payments register
   components/order-pos.blade.php # Alpine POS (menu + cart)
 routes/web.php, routes/auth.php
 tests/Feature/                   # feature tests
@@ -101,7 +106,8 @@ tests/Feature/                   # feature tests
 | menu_items | Dishes: price, food_type (veg/non_veg/egg), is_available, image, soft deletes | belongsTo menu_categories |
 | restaurant_tables | Dining tables: number, capacity, area, status (free/occupied/reserved), is_active | hasMany orders, hasOne openOrder |
 | orders | Order header: number, type, status, table, customer, subtotal | belongsTo restaurant_tables (nullable), belongsTo users (created_by), hasMany order_items |
-| invoices | GST tax invoice: FY-wise number, split no., seller snapshot, discount, service charge, CGST/SGST, round off, status | belongsTo orders, users (created_by, voided_by), hasMany invoice_items |
+| invoices | GST tax invoice: FY-wise number, split no., seller snapshot, discount, service charge, CGST/SGST, round off, paid_amount, status (unpaid/partial/paid/void) | belongsTo orders, users (created_by, voided_by), hasMany invoice_items |
+| payments | Money received against a bill: method, amount, cash tendered/change, reference (UTR/card), void info | belongsTo invoices, users (received_by, voided_by) |
 | invoice_items | Invoice lines (name, qty — fractional for equal split, rate, amount) | belongsTo invoices, order_items (nullable) |
 | order_items | Order lines with name/price snapshot, qty, notes, kot_status + preparing_at/ready_at/served_at, batch (= KOT no.) | belongsTo orders, belongsTo menu_items |
 | password_reset_tokens, sessions, cache, jobs | Laravel framework tables | sessions.user_id → users |
@@ -146,7 +152,7 @@ Password for all demo users: **`password`**
 - ✅ Step 5: Orders
 - ✅ Step 6: KOT / Kitchen screen
 - ✅ Step 7: Billing (GST invoice)
-- ⏳ Step 8: Payments
+- ✅ Step 8: Payments
 - ⏳ Step 9: Inventory
 - ⏳ Step 10: Staff (attendance, shifts)
 - ⏳ Step 11: Customers + loyalty
@@ -548,4 +554,66 @@ Password for all demo users: **`password`**
   - Negative round off "₹-0.28" dikh raha tha → "-₹0.28" format kiya.
   - Billed order kitchen board se gayab ho jaata aur table free dikhti → "running" (open + billed) concept add kiya.
 - **Suggested commit:** `feat: step 7 - GST billing with discount, service charge, split bill, invoice PDF and print`
+
+### Step 8: Payments (Cash, UPI QR, Card, payment status)
+- **Kya banaya:**
+  - Har bill pe **💰 Pay** button (Owner, Manager, Cashier) hai. Pay screen pe 3 methods hain:
+    - **Cash:** customer ne kitna diya, uske quick buttons (₹100/200/500/2000/Exact), aur **return change** live dikhta hai.
+    - **UPI:** restaurant ki UPI ID se **QR code** banta hai, jisme amount pre-filled hota hai (NPCI `upi://pay` link). GPay/PhonePe/Paytm/BHIM koi bhi app scan kar sakta hai. Amount badlo to QR bhi badal jaata hai. UTR optional hai.
+    - **Card:** last 4 digits / approval code optional.
+  - **Part payment + mixed methods:** amount balance se kam ho to bill **Partially paid** rehta hai, aur baaki doosre method se le sakte hain (e.g. ₹200 UPI + ₹241 Cash). Balance se zyada amount allow nahi hai.
+  - **Bill status:** Unpaid → Partially paid → Paid. Order ke **saare bills paid** hote hi order apne aap **Completed** ho jaata hai aur table free ho jaati hai. Manual "Complete" ki zaroorat nahi.
+  - Bill (screen/PDF/80mm print) pe payment breakup dikhta hai ("UPI ₹200 + Cash ₹241 · PAID" ya "Balance due").
+  - **Payments register** (`/payments`) me date + method filter, aur din ka **Cash / UPI / Card / Total** summary hai (cash drawer closing ke liye).
+  - **Void payment** (Owner, Manager, reason zaroori): galat entry cancel hoti hai aur bill ka status phir se calculate hota hai. Completed order ka payment void nahi hota. Jis bill pe payment aa chuka hai, use void karne se pehle payment void karna padta hai.
+  - Settings me **UPI ID** (format check `handle@bank`) aur **UPI payee name** add kiye. Demo: `spicegarden@okicici`.
+  - App ka timezone **Asia/Kolkata (IST)** kar diya (pehle UTC tha, isliye bill/KOT pe time galat dikhta tha).
+- **Commands chalaye:**
+  ```bash
+  composer require chillerlan/php-qrcode
+  php artisan migrate
+  php artisan config:clear
+  npm run build
+  php artisan test
+  ```
+- **Files bani/badli:**
+  - `database/migrations/2026_11_29_090000_create_payments_table.php` (new: `payments` + `invoices.paid_amount/paid_at`)
+  - `app/Enums/PaymentMethod.php` (new), `app/Enums/InvoiceStatus.php` (Partial)
+  - `app/Models/Payment.php` (new), `app/Models/Invoice.php` (payments, balance, isPayable)
+  - `app/Services/PaymentService.php`, `app/Services/UpiService.php` (new), `app/Services/BillingService.php` (void rule)
+  - `app/Policies/PaymentPolicy.php` (new), `app/Policies/OrderPolicy.php` (complete only when all paid)
+  - `app/Http/Requests/Payment/StorePaymentRequest.php`, `VoidPaymentRequest.php` (new), `UpdateSettingsRequest.php` (UPI)
+  - `app/Http/Controllers/PaymentController.php` (new), `InvoiceController.php`
+  - `resources/views/payments/create.blade.php`, `payments/index.blade.php` (new)
+  - `resources/views/orders/show.blade.php`, `invoices/show.blade.php`, `invoices/_document.blade.php`, `invoices/print.blade.php`, `settings/edit.blade.php`, `layouts/navigation.blade.php`
+  - `config/restaurant.php`, `config/app.php` (timezone), `.env.example`, `database/seeders/SettingSeeder.php`, `routes/web.php`, `composer.json`
+  - `tests/Feature/PaymentTest.php` (new), `tests/Feature/OrderTest.php`
+- **Database:**
+  - `payments`: `invoice_id`, `method` (cash/upi/card), `amount` (bill me laga amount), `tendered_amount` (cash diya), `change_amount` (wapas diya), `reference` (UTR / card), `notes`, `received_by`, `voided_at` / `voided_by` / `void_reason`. Index (`method`, `created_at`).
+  - `invoices.paid_amount`, `invoices.paid_at`. `invoices.status` me naya value `partial`.
+  - Settings keys: `upi_id`, `upi_payee_name`.
+- **Routes:**
+  | Method | URL | Controller@method | Role |
+  |---|---|---|---|
+  | GET | `/invoices/{invoice}/pay` | `PaymentController@create` | Owner, Manager, Cashier (unpaid/partial bill) |
+  | GET | `/invoices/{invoice}/upi-qr?amount=` | `@upiQr` (SVG) | same |
+  | POST | `/invoices/{invoice}/payments` | `@store` | same |
+  | GET | `/payments?date=&method=` | `@index` | Owner, Manager, Cashier |
+  | POST | `/payments/{payment}/void` | `@void` | Owner, Manager (`void invoices`), order not completed |
+- **Validation (short):** method cash/upi/card; amount 0.01 – balance; cash received ≥ amount; reference sirf letters/digits/space/dash (max 50); void reason 3–255; UPI ID `^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$`.
+- **Kaise test kare:**
+  1. Waiter se order (Butter Chicken + 2 Butter Naan = ₹441 with GST). `cashier@restaurant.test` → Generate bill.
+  2. Order page → **💰 Pay ₹441.00** → **UPI** tab → QR dikhega. Amount 200 karo → QR update. UTR daalo → **Payment received** → bill "Partially paid", balance ₹241.
+  3. **Cash** → "₹500" button → "Return change ₹259" → Payment received → order **Completed**, table free.
+  4. **Payments** menu → Cash ₹241, UPI ₹200, Total ₹441.
+  5. Invoice / PDF pe "UPI ₹200 + Cash ₹241 · PAID".
+  6. `manager@restaurant.test` → partial payment wale bill ka payment **Void** (reason) → bill wapas Unpaid.
+  7. Waiter/Kitchen → pay screen aur `/payments` pe 403.
+  8. `php artisan test` → 79 tests pass.
+- **Problems aur fix:**
+  - Browser test me nav ka "Payments" link aur "Pay" button text match ho gaye the. Ye sirf test selector ki galti thi, app me koi bug nahi tha.
+  - Times UTC me dikh rahe the (3:45 AM) → `config/app.php` me `APP_TIMEZONE` (default Asia/Kolkata). Isse invoice ka FY bhi IST date se banega.
+  - Order ab sirf payment se complete hota hai, isliye purana Step 5/7 test update kiya (bill → pay → completed).
+  - Split bills me order tabhi complete hota hai jab **har** bill paid ho. Iske liye test likha.
+- **Suggested commit:** `feat: step 8 - payments (cash with change, UPI QR, card), partial/mixed payments, auto-complete order`
 

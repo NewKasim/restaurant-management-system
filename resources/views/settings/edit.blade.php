@@ -108,6 +108,16 @@
                             <x-text-input id="invoice_prefix" name="invoice_prefix" type="text" maxlength="5" class="mt-1 block w-full" :value="old('invoice_prefix', $settings['invoice_prefix'])" />
                             <x-input-error :messages="$errors->get('invoice_prefix')" class="mt-1" />
                         </div>
+                        <div>
+                            <x-input-label for="upi_id" :value="__('UPI ID (for payment QR)')" />
+                            <x-text-input id="upi_id" name="upi_id" type="text" class="mt-1 block w-full" :value="old('upi_id', $settings['upi_id'])" placeholder="spicegarden@okicici" />
+                            <x-input-error :messages="$errors->get('upi_id')" class="mt-1" />
+                        </div>
+                        <div>
+                            <x-input-label for="upi_payee_name" :value="__('UPI payee name')" />
+                            <x-text-input id="upi_payee_name" name="upi_payee_name" type="text" maxlength="50" class="mt-1 block w-full" :value="old('upi_payee_name', $settings['upi_payee_name'])" />
+                            <x-input-error :messages="$errors->get('upi_payee_name')" class="mt-1" />
+                        </div>
                         <div class="sm:col-span-2">
                             <x-input-label for="invoice_footer" :value="__('Invoice footer note')" />
                             <x-text-input id="invoice_footer" name="invoice_footer" type="text" class="mt-1 block w-full" :value="old('invoice_footer', $settings['invoice_footer'])" />

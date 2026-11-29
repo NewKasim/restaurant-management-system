@@ -23,6 +23,8 @@ class SettingSeeder extends Seeder
             'pincode' => '411001',
             'gstin' => '27ABCDE1234F1Z5',
             'fssai_number' => '11521999000123',
+            'upi_id' => 'spicegarden@okicici',
+            'upi_payee_name' => 'Spice Garden',
         ]));
     }
 }

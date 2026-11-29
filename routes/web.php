@@ -6,6 +6,7 @@ use App\Http\Controllers\KitchenController;
 use App\Http\Controllers\Menu\MenuCategoryController;
 use App\Http\Controllers\Menu\MenuItemController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RestaurantTableController;
 use App\Http\Controllers\SettingController;
@@ -65,6 +66,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('{invoice}', 'show')->name('show');
         Route::get('{invoice}/print', 'print')->name('print');
         Route::get('{invoice}/pdf', 'pdf')->name('pdf');
+    });
+
+    // Payments (authorization via PaymentPolicy)
+    Route::controller(PaymentController::class)->name('payments.')->group(function () {
+        Route::get('payments', 'index')->name('index');
+        Route::get('invoices/{invoice}/pay', 'create')->name('create');
+        Route::get('invoices/{invoice}/upi-qr', 'upiQr')->name('upi-qr');
+        Route::post('invoices/{invoice}/payments', 'store')->name('store');
+        Route::post('payments/{payment}/void', 'void')->name('void');
     });
 
     // Kitchen / KOT (authorization via KitchenPolicy gates)

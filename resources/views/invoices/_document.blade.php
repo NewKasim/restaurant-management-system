@@ -109,6 +109,17 @@
         </tr>
     </table>
 
+    @php $paidLines = $invoice->validPayments; @endphp
+    @if ($paidLines->isNotEmpty())
+        <table style="margin-top:6px">
+            <tr><td>
+                <strong>Payment:</strong>
+                @foreach ($paidLines as $p){{ $loop->first ? '' : ' + ' }}{{ $p->method->label() }} {{ $m($p->amount) }}@endforeach
+                @if ($invoice->balance() > 0) · <strong>Balance due {{ $m($invoice->balance()) }}</strong>@else · <strong style="color:#15803d">PAID</strong>@endif
+            </td></tr>
+        </table>
+    @endif
+
     @if ($invoice->isVoid())
         <p style="color:#b91c1c">Voided {{ $invoice->voided_at?->format('d M Y, h:i A') }}: {{ $invoice->void_reason }}</p>
     @endif

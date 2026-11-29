@@ -40,10 +40,15 @@ class OrderPolicy
         return $user->can('cancel orders') && $order->isOpen();
     }
 
-    /** Closing an order is a billing action: Owner, Manager, Cashier. */
+    /**
+     * Manual close (normally automatic after full payment): Owner, Manager, Cashier,
+     * only when every bill is paid.
+     */
     public function complete(User $user, Order $order): bool
     {
-        return $user->can('manage billing') && $order->isBilled();
+        return $user->can('manage billing')
+            && $order->isBilled()
+            && $order->activeInvoices()->where('status', '!=', 'paid')->doesntExist();
     }
 
     /** Generate GST bill: Owner, Manager, Cashier, only while order is open. */

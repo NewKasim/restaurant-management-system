@@ -55,6 +55,12 @@
     <hr>
     <table class="big"><tr><td>TOTAL</td><td class="r">{{ $cur }}{{ $m($invoice->grand_total) }}</td></tr></table>
     <hr>
+    @foreach ($invoice->validPayments as $p)
+        <table><tr><td>Paid ({{ $p->method->label() }})</td><td class="r">{{ $m($p->amount) }}</td></tr></table>
+    @endforeach
+    @if ($invoice->validPayments->isNotEmpty() && $invoice->balance() > 0)
+        <table><tr class="b"><td>Balance due</td><td class="r">{{ $m($invoice->balance()) }}</td></tr></table>
+    @endif
     <div style="font-size:11px">{{ $words }}</div>
     <div class="c" style="margin-top:6px">{{ $seller['footer'] ?? '' }}</div>
     <div class="no-print"><button onclick="window.print()">Print</button> <button onclick="window.close()">Close</button></div>

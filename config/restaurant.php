@@ -23,5 +23,7 @@ return [
         'currency_symbol' => '₹',
         'invoice_prefix' => 'INV',
         'invoice_footer' => 'Thank you! Visit again.',
+        'upi_id' => null,             // restaurant UPI VPA, e.g. spicegarden@okicici (for QR)
+        'upi_payee_name' => null,     // name shown in UPI app (defaults to restaurant name)
     ],
 ];

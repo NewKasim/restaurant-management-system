@@ -6,6 +6,9 @@
                 <span class="ms-2 text-xs px-2 py-1 rounded {{ $invoice->status->badgeClasses() }}">{{ $invoice->status->label() }}</span>
             </h2>
             <div class="flex flex-wrap gap-2 text-sm">
+                @can('create', [App\Models\Payment::class, $invoice])
+                    <a href="{{ route('payments.create', $invoice) }}" class="px-3 py-2 rounded-md bg-green-600 text-white">💰 {{ __('Pay') }}</a>
+                @endcan
                 <a href="{{ route('invoices.print', $invoice) }}" target="_blank" class="px-3 py-2 rounded-md bg-gray-800 text-white">🖨 {{ __('Print (80mm)') }}</a>
                 <a href="{{ route('invoices.pdf', $invoice) }}" class="px-3 py-2 rounded-md bg-indigo-600 text-white">⬇ {{ __('PDF') }}</a>
                 <a href="{{ route('orders.show', $invoice->order) }}" class="px-3 py-2 rounded-md border text-gray-700">{{ __('Order') }}</a>

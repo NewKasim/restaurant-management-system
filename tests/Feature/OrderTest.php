@@ -162,7 +162,10 @@ class OrderTest extends TestCase
         // Complete needs a bill first
         $this->actingAs($this->user('cashier'))->post("/orders/{$order->id}/complete")->assertForbidden();
         $this->actingAs($this->user('cashier'))->post("/orders/{$order->id}/bill", ['split_mode' => 'none'])->assertRedirect();
-        $this->actingAs($this->user('cashier'))->post("/orders/{$order->id}/complete")->assertRedirect();
+        // Unpaid bill: manual complete not allowed; full payment completes the order automatically
+        $this->actingAs($this->user('cashier'))->post("/orders/{$order->id}/complete")->assertForbidden();
+        $invoice = $order->invoices()->first();
+        $this->actingAs($this->user('cashier'))->post("/invoices/{$invoice->id}/payments", ['method' => 'cash', 'amount' => $invoice->grand_total])->assertRedirect();
         $order->refresh();
         $this->assertSame(OrderStatus::Completed, $order->status);
         $this->assertNotNull($order->completed_at);

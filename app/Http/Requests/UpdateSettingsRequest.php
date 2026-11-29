@@ -8,6 +8,9 @@ use Illuminate\Foundation\Http\FormRequest;
 class UpdateSettingsRequest extends FormRequest
 {
     /** Indian GSTIN: 2 digit state code + PAN + entity no. + Z + checksum. */
+    /** UPI VPA: handle@bank */
+    public const UPI_REGEX = '/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/';
+
     public const GSTIN_REGEX = '/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/';
 
     public function authorize(): bool
@@ -43,6 +46,8 @@ class UpdateSettingsRequest extends FormRequest
             'currency_symbol' => ['required', 'string', 'max:5'],
             'invoice_prefix' => ['required', 'string', 'max:5', 'alpha_num'], // GST invoice no. max 16 chars
             'invoice_footer' => ['nullable', 'string', 'max:255'],
+            'upi_id' => ['nullable', 'string', 'max:100', 'regex:'.self::UPI_REGEX],
+            'upi_payee_name' => ['nullable', 'string', 'max:50'],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:1024'],
             'remove_logo' => ['nullable', 'boolean'],
         ];
@@ -57,6 +62,7 @@ class UpdateSettingsRequest extends FormRequest
             'phone.regex' => 'Enter a valid 10 digit Indian mobile number.',
             'gstin.regex' => 'Enter a valid 15 character GSTIN (e.g. 27ABCDE1234F1Z5).',
             'gstin.size' => 'GSTIN must be exactly 15 characters.',
+            'upi_id.regex' => 'Enter a valid UPI ID (e.g. spicegarden@okicici).',
         ];
     }
 }

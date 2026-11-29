@@ -110,7 +110,7 @@ class InvoiceController extends Controller
     /** @return array<string, mixed> */
     protected function invoiceData(Invoice $invoice): array
     {
-        $invoice->load(['items', 'order.restaurantTable', 'creator']);
+        $invoice->load(['items', 'order.restaurantTable', 'creator', 'validPayments']);
 
         return [
             'invoice' => $invoice,

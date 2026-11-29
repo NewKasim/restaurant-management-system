@@ -116,12 +116,20 @@
                                     </div>
                                     <div class="text-right">
                                         <div class="font-semibold">{{ setting('currency_symbol') }}{{ number_format($invoice->grand_total, 2) }}</div>
+                                        @if ((float) $invoice->paid_amount > 0 && $invoice->isPayable())
+                                            <div class="text-xs text-orange-700">{{ __('Due') }} {{ setting('currency_symbol') }}{{ number_format($invoice->balance(), 2) }}</div>
+                                        @endif
                                         <div class="text-xs space-x-1">
                                             <a href="{{ route('invoices.print', $invoice) }}" target="_blank" class="underline">{{ __('Print') }}</a>
                                             <a href="{{ route('invoices.pdf', $invoice) }}" class="underline">PDF</a>
                                         </div>
                                     </div>
                                 </div>
+                                @can('create', [App\Models\Payment::class, $invoice])
+                                    <a href="{{ route('payments.create', $invoice) }}" class="flex w-full justify-center items-center px-4 py-2.5 bg-green-600 rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-green-700">
+                                        💰 {{ __('Pay') }} {{ setting('currency_symbol') }}{{ number_format($invoice->balance(), 2) }}
+                                    </a>
+                                @endcan
                             @endforeach
                             @if ($order->activeInvoices->count() > 1)
                                 <div class="flex justify-between text-sm font-semibold pt-1">
@@ -135,7 +143,6 @@
                         <form method="POST" action="{{ route('orders.complete', $order) }}" onsubmit="return confirm('Payment received? Complete this order?')">
                             @csrf
                             <x-primary-button class="w-full justify-center py-3 bg-green-600 hover:bg-green-700">✓ {{ __('Complete order') }}</x-primary-button>
-                            <p class="mt-1 text-xs text-gray-500">{{ __('Payment entry comes in the next step.') }}</p>
                         </form>
                     @endcan
 

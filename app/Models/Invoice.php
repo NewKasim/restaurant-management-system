@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'subtotal', 'discount_type', 'discount_value', 'discount_amount',
     'service_charge_rate', 'service_charge_amount', 'taxable_amount',
     'cgst_rate', 'cgst_amount', 'sgst_rate', 'sgst_amount', 'round_off', 'grand_total',
-    'created_by', 'voided_at', 'voided_by', 'void_reason',
+    'created_by', 'voided_at', 'voided_by', 'void_reason', 'paid_amount', 'paid_at',
 ])]
 class Invoice extends Model
 {
@@ -42,6 +42,8 @@ class Invoice extends Model
             'round_off' => 'decimal:2',
             'grand_total' => 'decimal:2',
             'voided_at' => 'datetime',
+            'paid_amount' => 'decimal:2',
+            'paid_at' => 'datetime',
         ];
     }
 
@@ -63,6 +65,26 @@ class Invoice extends Model
     public function voider(): BelongsTo
     {
         return $this->belongsTo(User::class, 'voided_by');
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    public function validPayments(): HasMany
+    {
+        return $this->payments()->whereNull('voided_at');
+    }
+
+    public function balance(): float
+    {
+        return round((float) $this->grand_total - (float) $this->paid_amount, 2);
+    }
+
+    public function isPayable(): bool
+    {
+        return in_array($this->status, [InvoiceStatus::Unpaid, InvoiceStatus::Partial], true);
     }
 
     public function scopeActive(Builder $query): Builder

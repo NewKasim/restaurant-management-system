@@ -168,8 +168,8 @@ class BillingService
             if (! $order->isBilled() || $invoices->isEmpty()) {
                 throw ValidationException::withMessages(['order' => 'There is no active bill to void.']);
             }
-            if ($invoices->contains(fn (Invoice $i) => $i->status === InvoiceStatus::Paid)) {
-                throw ValidationException::withMessages(['order' => 'A paid bill cannot be voided.']);
+            if ($invoices->contains(fn (Invoice $i) => (float) $i->paid_amount > 0)) {
+                throw ValidationException::withMessages(['order' => 'Payment already received on this bill. Void the payments first.']);
             }
 
             Invoice::whereIn('id', $invoices->pluck('id'))->update([
