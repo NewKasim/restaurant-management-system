@@ -60,6 +60,7 @@ app/
   Enums/PaymentMethod.php        # cash / upi / card
   Enums/StockUnit.php            # kg / g / l / ml / pcs / dozen / packet
   Enums/StockMovementType.php    # purchase / usage / consumption / wastage / adjustment
+  Enums/AttendanceStatus.php     # present / late / half_day / absent / leave
   Services/SettingService.php    # cached restaurant settings
   Services/OrderService.php      # all order writes (transactions, totals, table status)
   Services/KitchenService.php    # KOT tickets + status flow
@@ -69,11 +70,14 @@ app/
   Services/PaymentService.php    # payments, partial/mixed, auto-complete order
   Services/UpiService.php        # UPI deep link + QR (SVG)
   Services/InventoryService.php  # stock ledger, recipe auto-deduct, recipe sync
+  Services/AttendanceService.php # clock in/out, manual marking, late/half day/overtime calc
   Support/helpers.php            # setting() global helper
   Http/Controllers/Admin/        # owner/admin controllers
   Http/Controllers/Auth/         # Breeze auth controllers
   Http/Controllers/Menu/         # menu categories + items
   Http/Controllers/Inventory/    # raw materials, stock ledger, recipes
+  Http/Controllers/Staff/        # staff accounts, shifts, attendance register + report
+  Http/Controllers/MyAttendanceController.php # own clock in/out + history
   Http/Requests/                 # Form Requests (validation)
   Models/                        # Eloquent models
   Policies/                      # authorization policies
@@ -95,6 +99,8 @@ resources/views/
   payments/                      # pay screen (cash/UPI QR/card), payments register
   inventory/                     # stock list, raw material detail + stock entry, stock ledger
   menu/items/recipe.blade.php    # recipe editor (raw material per portion)
+  staff/                         # staff list/form, shifts, attendance register, monthly report
+  attendance/me.blade.php        # my attendance (all roles)
   components/order-pos.blade.php # Alpine POS (menu + cart)
 routes/web.php, routes/auth.php
 tests/Feature/                   # feature tests
@@ -103,7 +109,7 @@ tests/Feature/                   # feature tests
 ## Database ER summary
 | Table | Purpose | Relations |
 |---|---|---|
-| users | Staff logins (name, email, phone, password, is_active) | many-to-many roles via `model_has_roles` |
+| users | Staff logins (name, email, phone, designation, joining_date, shift_id, password, is_active) | many-to-many roles via `model_has_roles` |
 | roles | owner, manager, waiter, kitchen, cashier | many-to-many permissions via `role_has_permissions` |
 | permissions | module level permissions (`manage menu`, `view kitchen`, ...) | roles, users |
 | model_has_roles / model_has_permissions / role_has_permissions | Spatie pivot tables | |
@@ -118,6 +124,8 @@ tests/Feature/                   # feature tests
 | ingredients | Raw materials: name, unit, current_stock, min_stock (low level), cost_per_unit, supplier, is_active | hasMany stock_movements, belongsToMany menu_items |
 | stock_movements | Stock ledger: type, signed quantity, balance_after, unit_cost, notes | belongsTo ingredients, users (nullable), order_items (nullable, for auto consumption) |
 | menu_item_ingredient | Recipe: quantity of a raw material per ONE portion | pivot menu_items ↔ ingredients |
+| shifts | Work shifts: start/end time (end ≤ start = night shift), grace minutes, half day minutes, is_active | hasMany users |
+| attendances | One row per staff per day: shift snapshot (start/end), clock in/out, status, late/worked/overtime minutes, notes, marked_by | belongsTo users, shifts, users (marked_by) |
 | order_items | Order lines with name/price snapshot, qty, notes, kot_status + preparing_at/ready_at/served_at, batch (= KOT no.) | belongsTo orders, belongsTo menu_items |
 | password_reset_tokens, sessions, cache, jobs | Laravel framework tables | sessions.user_id → users |
 
@@ -164,7 +172,7 @@ Password for all demo users: **`password`**
 - ✅ Step 7: Billing (GST invoice)
 - ✅ Step 8: Payments
 - ✅ Step 9: Inventory
-- ⏳ Step 10: Staff (attendance, shifts)
+- ✅ Step 10: Staff (attendance, shifts)
 - ⏳ Step 11: Customers + loyalty
 - ⏳ Step 12: Table reservation
 - ⏳ Step 13: Reports
@@ -697,3 +705,74 @@ Password for all demo users: **`password`**
   - Kitchen tests fail hue: Laravel ne pivot table ka naam `ingredient_menu_item` (alphabetical) assume kiya, migration me `menu_item_ingredient` tha → dono relations me table name explicitly diya.
   - Deleted (soft deleted) menu item ka bhi recipe consume ho, isliye `MenuItem::withTrashed()` use kiya.
 - **Suggested commit:** `feat: step 9 - inventory (raw material stock, ledger, recipes auto-deduct, low stock alert)`
+
+### Step 10: Staff (staff accounts, shifts, attendance)
+- **Kya banaya:**
+  - **Staff list** (`/staff`): naam, role, phone, shift, aur **aaj ki attendance** (status + in time). Search, role filter, active/inactive filter.
+  - **Add / edit staff:** login email, mobile (10 digit), role, designation, joining date, shift, password (edit pe optional), active. Naya staff turant login kar sakta hai. Inactive staff login nahi kar sakta.
+    - Owner kisi ko bhi koi bhi role de sakta hai. Manager sirf **Waiter / Kitchen / Cashier** bana/edit kar sakta hai (Owner ya doosre Manager ko nahi).
+    - Koi apna khud ka role nahi badal sakta aur khud ko inactive nahi kar sakta.
+  - **Shifts** (`/staff/shifts`): naam, start/end time, **grace minutes** (itne min tak late nahi maana jaata), **half day below** (itne se kam kaam = half day). End time start se pehle ho to shift agle din khatam hoti hai (night shift, e.g. 4 PM – 12 AM). Jis shift me staff assigned hai wo delete nahi hoti.
+  - **Clock in / Clock out** (har role): Dashboard pe "My attendance" card aur user menu me **My attendance** page (mahine ki history + days worked, late days, hours, overtime). Din me ek hi attendance. Leave/absent mark hai to clock in nahi hota.
+  - **Automatic calculation:**
+    - **Late:** clock in > shift start + grace → late minutes (shift start se count).
+    - **Worked:** clock out − clock in. **Overtime:** worked − shift duration (agar zyada ho).
+    - **Half day:** worked < shift ka half-day minutes.
+    - Night shift me midnight ke baad clock out bhi usi din ki attendance me jaata hai (20 ghante tak open entry dhundta hai).
+    - Shift ka time attendance me snapshot hota hai, isliye shift baad me badlo to purani attendance nahi badalti.
+  - **Attendance register** (`/staff/attendance?date=`): Owner/Manager kisi bhi din (future nahi) har staff ko **Present (in/out time) / Absent / Leave** mark ya correct kar sakte hain, notes ke saath. Present ko times se khud Late/Half day banaya jaata hai. Upar din ka count (Present, Late, Half day, Absent, Leave, Not marked). Manager apni khud ki attendance edit nahi kar sakta (Owner kar sakta hai).
+  - **Monthly report** (`/staff/attendance/report?month=YYYY-MM`): har staff ke Present, Late, Half day, Absent, Leave, Not marked days, total worked hours, overtime, total late minutes.
+  - Nav me **Staff** link (Owner, Manager). Nav links ab `xl` (1280px) se upar dikhte hain, chhoti screen pe hamburger menu (links zyada ho gaye the, 1024–1280px pe overflow ho raha tha). Restaurant naam sirf `2xl` pe.
+  - Demo shifts: Morning 8 AM – 4 PM, General 10 AM – 6 PM, Evening 4 PM – 12 AM. Demo users ko shift + designation assign kiye.
+- **Commands chalaye:**
+  ```bash
+  php artisan make:migration create_staff_tables
+  php artisan migrate
+  php artisan db:seed --class=StaffSeeder
+  npm run build
+  php artisan test
+  ```
+- **Files bani/badli:**
+  - `database/migrations/2026_11_29_110000_create_staff_tables.php` (new: `shifts`, `attendances`, users.designation/joining_date/shift_id)
+  - `app/Enums/AttendanceStatus.php` (new)
+  - `app/Models/Shift.php`, `app/Models/Attendance.php` (new), `app/Models/User.php` (shift, attendances, todayAttendance, primaryRole)
+  - `app/Services/AttendanceService.php` (new)
+  - `app/Policies/UserPolicy.php` (viewStaff, createStaff, updateStaff, markAttendance, assignableRoles), `app/Policies/ShiftPolicy.php` (new)
+  - `app/Http/Requests/Staff/StaffRequest.php`, `ShiftRequest.php`, `MarkAttendanceRequest.php` (new)
+  - `app/Http/Controllers/Staff/StaffController.php`, `ShiftController.php`, `AttendanceController.php`, `app/Http/Controllers/MyAttendanceController.php` (new)
+  - `resources/views/staff/{_tabs,index,form}.blade.php`, `staff/shifts/{index,form}.blade.php`, `staff/attendance/{index,report}.blade.php`, `attendance/me.blade.php` (new)
+  - `resources/views/components/clock-card.blade.php`, `components/attendance-badge.blade.php` (new)
+  - `resources/views/layouts/navigation.blade.php`, `dashboard.blade.php`, `routes/web.php`
+  - `database/seeders/StaffSeeder.php` (new), `DatabaseSeeder.php`
+  - `tests/Feature/StaffTest.php` (new)
+- **Database:**
+  - `shifts`: `name` (unique), `start_time`, `end_time`, `grace_minutes`, `half_day_minutes`, `is_active`.
+  - `users`: `designation`, `joining_date`, `shift_id` (null on shift delete).
+  - `attendances`: `user_id`, `date` (unique per user), `shift_id`, `shift_start`, `shift_end` (snapshot), `clock_in`, `clock_out`, `status`, `late_minutes`, `worked_minutes`, `overtime_minutes`, `notes`, `marked_by` (null = staff ne khud clock in kiya). Index (`date`, `status`).
+- **Routes:**
+  | Method | URL | Controller@method | Role |
+  |---|---|---|---|
+  | GET | `/staff?search=&role=&status=` | `Staff\StaffController@index` | Owner, Manager |
+  | GET/POST | `/staff/create`, `/staff` | `@create`, `@store` | Owner, Manager (Manager: only waiter/kitchen/cashier role) |
+  | GET/PUT | `/staff/{staff}/edit`, `/staff/{staff}` | `@edit`, `@update` | Owner (all), Manager (waiter/kitchen/cashier) |
+  | GET/POST | `/staff/shifts`, `/staff/shifts/create` | `Staff\ShiftController@index`, `@create`, `@store` | Owner, Manager |
+  | GET/PUT/DELETE | `/staff/shifts/{shift}/edit`, `/staff/shifts/{shift}` | `@edit`, `@update`, `@destroy` | Owner, Manager (delete: no staff assigned) |
+  | GET | `/staff/attendance?date=` | `Staff\AttendanceController@index` | Owner, Manager |
+  | POST | `/staff/attendance` | `@store` | Owner, Manager (manager not for self) |
+  | GET | `/staff/attendance/report?month=` | `@report` | Owner, Manager |
+  | GET | `/my-attendance?month=` | `MyAttendanceController@index` | All roles |
+  | POST | `/my-attendance/clock-in`, `/my-attendance/clock-out` | `@clockIn`, `@clockOut` | All roles |
+- **Validation (short):** staff email unique, mobile 10 digit unique, role allowed for current user, joining date ≤ today, shift active, password min 8 + confirmed; shift name unique, times `HH:MM`, end ≠ start, grace 0–120, half day 30–720; attendance date ≤ today, status present/absent/leave, in time required for present.
+- **Kaise test kare:**
+  1. `kitchen@restaurant.test` → Dashboard → **Clock in** → "Clocked in at …" (8:10 AM ke baad ho to "Late by X min"). Phir **Clock out** → worked hours.
+  2. User menu → **My attendance** → mahine ki history.
+  3. `manager@restaurant.test` → **Staff** → Aaj ka status dikhega. **Add staff** → role list me sirf Waiter/Kitchen/Cashier. Naya waiter banao, logout karke usse login karo.
+  4. **Attendance** tab → Pooja Cashier → Leave + "Family function" → Mark. Kal ki date pe kisi ko Present 10:30–19:00 → Late 30m, OT 30m.
+  5. **Monthly report** → counts aur hours.
+  6. **Shifts** → "Night 22:00–06:00" banao (duration 8h). Morning shift delete try karo → error (staff assigned).
+  7. Waiter/Kitchen/Cashier → `/staff` pe 403.
+  8. `php artisan test` → 95 tests pass.
+- **Problems aur fix:**
+  - Tests (SQLite) me `date` cast `2026-11-19 00:00:00` save karta hai, isliye `firstOrNew(['date' => '2026-11-19'])` purana record nahi dhundh pa raha tha aur duplicate ban raha tha → `whereDate()` se dhundha.
+  - "Staff" link add hone ke baad 1024–1280px pe top nav overflow ho raha tha → desktop nav `xl` breakpoint pe shift kiya.
+- **Suggested commit:** `feat: step 10 - staff (accounts, shifts, clock in/out, attendance register, monthly report)`

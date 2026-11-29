@@ -8,11 +8,11 @@
                     <a href="{{ route('dashboard') }}">
                         <x-application-logo class="block h-9 w-9 text-lg" />
                     </a>
-                    <span class="ms-2 hidden lg:inline font-semibold text-gray-800 truncate max-w-[12rem]">{{ setting('restaurant_name') }}</span>
+                    <span class="ms-2 hidden 2xl:inline font-semibold text-gray-800 truncate max-w-[12rem]">{{ setting('restaurant_name') }}</span>
                 </div>
 
                 <!-- Navigation Links -->
-                <div class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
+                <div class="hidden space-x-6 xl:-my-px xl:ms-6 xl:flex">
                     <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                         {{ __('Dashboard') }}
                     </x-nav-link>
@@ -44,6 +44,11 @@
                             @endif
                         </x-nav-link>
                     @endcan
+                    @can('viewStaff', App\Models\User::class)
+                        <x-nav-link :href="route('staff.index')" :active="request()->routeIs('staff.*')">
+                            {{ __('Staff') }}
+                        </x-nav-link>
+                    @endcan
                     @can('viewAny', App\Models\RestaurantTable::class)
                         <x-nav-link :href="route('tables.index')" :active="request()->routeIs('tables.*')">
                             {{ __('Tables') }}
@@ -68,7 +73,7 @@
             </div>
 
             <!-- Settings Dropdown -->
-            <div class="hidden sm:flex sm:items-center sm:ms-6">
+            <div class="hidden xl:flex xl:items-center xl:ms-4">
                 <x-dropdown align="right" width="48">
                     <x-slot name="trigger">
                         <button class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-gray-500 bg-white hover:text-gray-700 focus:outline-none transition ease-in-out duration-150">
@@ -87,6 +92,9 @@
                         <x-dropdown-link :href="route('profile.edit')">
                             {{ __('Profile') }}
                         </x-dropdown-link>
+                        <x-dropdown-link :href="route('my-attendance.index')">
+                            {{ __('My attendance') }}
+                        </x-dropdown-link>
 
                         <!-- Authentication -->
                         <form method="POST" action="{{ route('logout') }}">
@@ -103,7 +111,7 @@
             </div>
 
             <!-- Hamburger -->
-            <div class="-me-2 flex items-center sm:hidden">
+            <div class="-me-2 flex items-center xl:hidden">
                 <button @click="open = ! open" class="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 focus:outline-none focus:bg-gray-100 focus:text-gray-500 transition duration-150 ease-in-out">
                     <svg class="h-6 w-6" stroke="currentColor" fill="none" viewBox="0 0 24 24">
                         <path :class="{'hidden': open, 'inline-flex': ! open }" class="inline-flex" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
@@ -115,7 +123,7 @@
     </div>
 
     <!-- Responsive Navigation Menu -->
-    <div :class="{'block': open, 'hidden': ! open}" class="hidden sm:hidden">
+    <div :class="{'block': open, 'hidden': ! open}" class="hidden xl:hidden">
         <div class="pt-2 pb-3 space-y-1">
             <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                 {{ __('Dashboard') }}
@@ -146,6 +154,11 @@
                     @if ($lowStockCount ?? 0)
                         <span class="ms-1 px-1.5 rounded-full bg-red-500 text-white text-xs">{{ $lowStockCount }}</span>
                     @endif
+                </x-responsive-nav-link>
+            @endcan
+            @can('viewStaff', App\Models\User::class)
+                <x-responsive-nav-link :href="route('staff.index')" :active="request()->routeIs('staff.*')">
+                    {{ __('Staff') }}
                 </x-responsive-nav-link>
             @endcan
             @can('viewAny', App\Models\RestaurantTable::class)
@@ -181,6 +194,9 @@
             <div class="mt-3 space-y-1">
                 <x-responsive-nav-link :href="route('profile.edit')">
                     {{ __('Profile') }}
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('my-attendance.index')">
+                    {{ __('My attendance') }}
                 </x-responsive-nav-link>
 
                 <!-- Authentication -->

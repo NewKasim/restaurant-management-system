@@ -6,6 +6,7 @@ use App\Http\Controllers\Inventory\RecipeController;
 use App\Http\Controllers\Inventory\StockMovementController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\KitchenController;
+use App\Http\Controllers\MyAttendanceController;
 use App\Http\Controllers\Menu\MenuCategoryController;
 use App\Http\Controllers\Menu\MenuItemController;
 use App\Http\Controllers\OrderController;
@@ -13,6 +14,9 @@ use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RestaurantTableController;
 use App\Http\Controllers\SettingController;
+use App\Http\Controllers\Staff\AttendanceController;
+use App\Http\Controllers\Staff\ShiftController;
+use App\Http\Controllers\Staff\StaffController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -87,6 +91,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('ingredients', IngredientController::class);
         Route::post('ingredients/{ingredient}/movements', [StockMovementController::class, 'store'])->name('movements.store');
         Route::get('movements', [StockMovementController::class, 'index'])->name('movements.index');
+    });
+
+    // Staff, shifts, attendance register (authorization via UserPolicy / ShiftPolicy)
+    Route::prefix('staff')->name('staff.')->group(function () {
+        Route::resource('shifts', ShiftController::class)->except('show');
+        Route::get('attendance', [AttendanceController::class, 'index'])->name('attendance.index');
+        Route::post('attendance', [AttendanceController::class, 'store'])->name('attendance.store');
+        Route::get('attendance/report', [AttendanceController::class, 'report'])->name('attendance.report');
+    });
+    Route::resource('staff', StaffController::class)->except(['show', 'destroy']);
+
+    // My attendance: every logged-in staff member
+    Route::prefix('my-attendance')->name('my-attendance.')->controller(MyAttendanceController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('clock-in', 'clockIn')->name('clock-in');
+        Route::post('clock-out', 'clockOut')->name('clock-out');
     });
 
     // Kitchen / KOT (authorization via KitchenPolicy gates)
